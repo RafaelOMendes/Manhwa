@@ -4,6 +4,7 @@ import re
 import html
 import time
 from telethon import TelegramClient
+from title_utils import normalize_title, pick_title_line, title_key
 from telethon.tl.types import MessageService, MessageActionTopicCreate, Message, DocumentAttributeFilename
 from telethon.tl.functions.channels import GetForumTopicsByIDRequest
 from telethon.errors import (
@@ -429,7 +430,7 @@ class TelegramManhwaScraper:
         except Exception as e:
             return {"success": False, "message": f"Erro: {str(e)}", "downloaded": 0, "skipped": 0, "errors": 0}
     
-    async def scrape_manhwa_topic(self, topic_link: str, existing_titles: set = None):
+    async def scrape_manhwa_topic(self, topic_link: str, existing_titles: set = None, existing_links: set = None):
         """
         Lê apenas um tópico. O nome do manhwa é o nome do tópico.
         A partir da primeira mensagem deste tópico:
@@ -479,33 +480,11 @@ class TelegramManhwaScraper:
                 msg_com_foto += 1
                 
                 text = msg.text or ""
-                # O título geralmente é a primeira linha
-                linhas = [linha.strip() for linha in text.split('\n') if linha.strip()]
-                
-                # Se a primeira linha for apenas o número de indexação (ex: "Nº 20" ou "20"), pegamos a próxima linha
-                msg_title = f"Manhwa {msg.id}"
-                if linhas:
-                    if re.match(r'^(n[oº°]?\s*\d+|#\s*\d+|\d+)$', linhas[0], re.IGNORECASE) and len(linhas) > 1:
-                        msg_title = linhas[1]
-                    else:
-                        msg_title = linhas[0]
-                
-                raw_title = msg_title
+                # O título é a primeira linha "de verdade" da legenda: pula hashtag de
+                # gênero (#Comic, #Shoujo), índice (Nº 20, N° 1.000) e linha de crédito.
+                raw_title = pick_title_line(text) or f"Manhwa {msg.id}"
+                msg_title = normalize_title(raw_title)
 
-                # Limpar título: remover sufixos como "Finalizado", "Em Andamento", etc.
-                _status_words = r'(finalizado|em andamento|completo|hiato|dropped)'
-                msg_title = re.sub(rf'\s*[-–—|/]\s*{_status_words}\s*$', '', msg_title, flags=re.IGNORECASE)
-                msg_title = re.sub(rf'\s*[\(\[]{_status_words}[\)\]]\s*$', '', msg_title, flags=re.IGNORECASE)
-                msg_title = re.sub(rf'\s+{_status_words}\s*$', '', msg_title, flags=re.IGNORECASE)
-                msg_title = msg_title.strip()
-                
-                if existing_titles and msg_title.lower() in existing_titles:
-                    manhwas_encontrados.append({
-                        "title": msg_title,
-                        "skipped_because_exists": True
-                    })
-                    continue
-                
                 # Extraindo URLs — primeiro tenta via entities do Telegram (mais confiável)
                 chapter_link = ""
                 if hasattr(msg, 'entities') and msg.entities:
@@ -513,14 +492,26 @@ class TelegramManhwaScraper:
                         if hasattr(entity, 'url') and entity.url:
                             chapter_link = entity.url
                             break
-                
+
                 # Fallback: buscar URLs no texto puro
                 if not chapter_link:
                     links = re.findall(r'(https?://\S+)', text)
                     if links:
                         # Remover pontuação final que pode ter sido capturada
                         chapter_link = links[0].rstrip('.,;:)>]"\'')
-                    
+
+                # Já existe? Compara pelo título normalizado E pelo link do tópico de
+                # capítulos — o canal edita legendas (status novo, hashtag), e só o
+                # título não basta pra reconhecer o mesmo manhwa.
+                already_title = bool(existing_titles) and title_key(msg_title) in existing_titles
+                already_link = bool(existing_links) and bool(chapter_link) and chapter_link in existing_links
+                if already_title or already_link:
+                    manhwas_encontrados.append({
+                        "title": msg_title,
+                        "skipped_because_exists": True
+                    })
+                    continue
+
                 # Garantir que a pasta no frontend existe
                 frontend_covers_dir = os.path.join(os.path.dirname(__file__), "..", "frontend", "public", "covers")
                 os.makedirs(frontend_covers_dir, exist_ok=True)

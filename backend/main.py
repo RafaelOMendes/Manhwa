@@ -26,6 +26,7 @@ from models import Manhwa as ManhwaModel, ChapterProgress
 from error_logger import log_error
 from chapter_progress_dedup import remover_duplicatas_progress
 from cbz_pages import listar_paginas, dimensoes_paginas
+from title_utils import normalize_title, derive_andamento, title_key
 
 logger = logging.getLogger(__name__)
 
@@ -1492,19 +1493,25 @@ async def review_all_manhwas(limit: Optional[int] = None, db: AsyncSession = Dep
         log_error(e, context="ERRO CRÍTICO na revisão (/api/manhwas/review-all)")
         raise HTTPException(status_code=500, detail=f"Erro na revisão: {str(e)}")
 
-_IMPORT_STATUS_WORDS = r'(finalizado|em andamento|completo|hiato|dropped)'
+async def _ler_existentes(session) -> tuple:
+    """`(chaves de título normalizadas, links de tópico)` do que já está no banco.
+
+    O link do tópico de capítulos (`notes`) é o que identifica o manhwa de verdade:
+    o canal edita legendas (põe "(Cancelado)", uma hashtag "#Comic" na 1ª linha...),
+    e comparar só o título fazia o import criar uma cópia a cada edição.
+    """
+    result = await session.execute(select(ManhwaModel.title, ManhwaModel.notes))
+    titulos, links = set(), set()
+    for title, notes in result.all():
+        if title:
+            titulos.add(title_key(title))
+        if notes and notes.strip():
+            links.add(notes.strip())
+    return titulos, links
 
 
-def _limpar_titulo_importado(raw_title: str) -> str:
-    """Remove sufixos de status ("- Finalizado", "(Completo)", ...) do título do post."""
-    clean_title = re.sub(rf'\s*[-–—|/]\s*{_IMPORT_STATUS_WORDS}\s*$', '', raw_title, flags=re.IGNORECASE)
-    clean_title = re.sub(rf'\s*[\(\[]{_IMPORT_STATUS_WORDS}[\)\]]\s*$', '', clean_title, flags=re.IGNORECASE)
-    clean_title = re.sub(rf'\s+{_IMPORT_STATUS_WORDS}\s*$', '', clean_title, flags=re.IGNORECASE)
-    return clean_title.strip()
-
-
-async def _buscar_titulos_existentes() -> set:
-    """Lê os títulos do banco numa sessão curta, fechada ANTES do scraping.
+async def _buscar_titulos_existentes() -> tuple:
+    """Lê títulos/links do banco numa sessão curta, fechada ANTES do scraping.
 
     Se a leitura usasse a sessão do request, a conexão ficaria presa (e ociosa)
     durante todo o scraping do Telegram — e o Neon derruba conexão ociosa.
@@ -1513,8 +1520,7 @@ async def _buscar_titulos_existentes() -> set:
     for tentativa in (1, 2):
         async with async_session_maker() as read_session:
             try:
-                result = await read_session.execute(select(ManhwaModel.title))
-                return {title.lower() for title in result.scalars().all() if title}
+                return await _ler_existentes(read_session)
             except Exception as exc:
                 ultima_excecao = exc
                 await safe_rollback(read_session)
@@ -1542,8 +1548,7 @@ async def _persist_telegram_import(manhwa_data_list: list, auto_status: str) -> 
         skipped = 0
         async with async_session_maker() as write_session:
             try:
-                result = await write_session.execute(select(ManhwaModel.title))
-                existentes = {title.lower() for title in result.scalars().all() if title}
+                existentes, links_existentes = await _ler_existentes(write_session)
 
                 print("\n📝 Processando manhwas encontrados:")
                 for i, m_data in enumerate(manhwa_data_list, 1):
@@ -1555,15 +1560,16 @@ async def _persist_telegram_import(manhwa_data_list: list, auto_status: str) -> 
                         continue
 
                     raw_title = str(m_data.get('raw_title') or m_data['title'])
-                    clean_title = _limpar_titulo_importado(raw_title) or str(m_data['title']).strip()
+                    clean_title = normalize_title(raw_title) or str(m_data['title']).strip()
+                    link = (m_data.get('notes') or '').strip()
 
-                    if m_data['title'].lower() in existentes or clean_title.lower() in existentes:
+                    if title_key(clean_title) in existentes or (link and link in links_existentes):
                         skipped += 1
                         print(f"   {i}. ⏭️  {title_display} — já existe no banco (pulado)")
                         continue
 
                     # Andamento vem do título original (antes de limpar).
-                    derived_andamento = "finalizado" if "finalizado" in raw_title.lower() else "andamento"
+                    derived_andamento = derive_andamento(raw_title)
 
                     write_session.add(ManhwaModel(
                         title=clean_title,
@@ -1576,9 +1582,10 @@ async def _persist_telegram_import(manhwa_data_list: list, auto_status: str) -> 
                         rating=None,
                         notes=m_data.get('notes', ''),
                     ))
-                    # Evita duplicar se o mesmo título aparecer duas vezes no tópico.
-                    existentes.add(clean_title.lower())
-                    existentes.add(m_data['title'].lower())
+                    # Evita duplicar se o mesmo manhwa aparecer duas vezes no tópico.
+                    existentes.add(title_key(clean_title))
+                    if link:
+                        links_existentes.add(link)
                     imported += 1
                     chaps = m_data.get('total_chapters', '?')
                     react = m_data.get('medium_reaction', '?')
@@ -1627,13 +1634,15 @@ async def import_from_telegram(request: TelegramImportRequest):
 
         # Buscar títulos já existentes para ignorar no scraper e ganhar performance
         print("\n🔍 Buscando títulos já existentes no banco...")
-        existing_titles = await _buscar_titulos_existentes()
+        existing_titles, existing_links = await _buscar_titulos_existentes()
         print(f"   Títulos existentes: {len(existing_titles)}")
 
         # Conectar e buscar um ou múltiplos manhwas a partir do tópico
         print("\n📥 Fazendo scraping do tópico do Telegram...")
         scrape_start = time.time()
-        manhwa_data_list = await scraper.scrape_manhwa_topic(request.channel_link, existing_titles=existing_titles)
+        manhwa_data_list = await scraper.scrape_manhwa_topic(
+            request.channel_link, existing_titles=existing_titles, existing_links=existing_links
+        )
         scrape_elapsed = time.time() - scrape_start
         print(f"   ⏱️  Scraping concluído em {scrape_elapsed:.1f}s")
 

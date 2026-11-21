@@ -8,7 +8,9 @@ de importar `database`) e um scraper falso.
 
 Cobre:
   1. Import normal: novos entram, existentes/duplicados no tópico são pulados,
-     título limpo e andamento derivado do título original.
+     título limpo e andamento derivado do título original. Manhwa já cadastrado
+     cuja legenda foi editada (status novo, prefixo "IA -") é reconhecido pelo
+     link do tópico e NÃO vira cópia.
   2. Conexão morta depois do scraping longo (o bug do Neon): a gravação repete
      numa conexão nova e os manhwas entram mesmo assim.
   3. Erro de verdade na gravação: vira HTTP 500 e nada é salvo.
@@ -49,15 +51,22 @@ SCRAPED = [
     {"title": "Novo Dois", "raw_title": "Novo Dois", "notes": "https://t.me/c/1/4"},
     # Existe no banco com outra capitalização (o scraper não pegou).
     {"title": "outro existente", "raw_title": "outro existente", "notes": "https://t.me/c/1/5"},
+    # Legenda de um já cadastrado foi editada (o caso do "#Comic"/"(Cancelado)"):
+    # título diferente, mesmo link do tópico → pula.
+    {"title": "Nome Editado", "raw_title": "Nome Editado (Cancelado)", "notes": "https://t.me/c/1/9"},
+    # Lixo na legenda sai do título.
+    {"title": "Novo Tres", "raw_title": "IA - Novo Tres (em andamento)🔞", "notes": "https://t.me/c/1/6"},
 ]
 
 
 class FakeScraper:
     def __init__(self):
         self.recebeu_existentes = None
+        self.recebeu_links = None
 
-    async def scrape_manhwa_topic(self, link, existing_titles=None):
+    async def scrape_manhwa_topic(self, link, existing_titles=None, existing_links=None):
         self.recebeu_existentes = set(existing_titles or ())
+        self.recebeu_links = set(existing_links or ())
         await asyncio.sleep(0)  # o scraping real leva minutos
         return [dict(m) for m in SCRAPED]
 
@@ -77,9 +86,9 @@ async def preparar_banco():
         await conn.run_sync(database.Base.metadata.drop_all)
         await conn.run_sync(database.Base.metadata.create_all)
     async with database.async_session_maker() as session:
-        for titulo in ("Ja Existe", "Outro Existente"):
+        for titulo, link in (("Ja Existe", "https://t.me/c/1/9"), ("Outro Existente", None)):
             session.add(ManhwaModel(title=titulo, status="reading", andamento="andamento",
-                                    current_chapter=0, download=False))
+                                    current_chapter=0, download=False, notes=link))
         await session.commit()
 
 
@@ -144,10 +153,12 @@ async def testar_import_normal():
     banco = await ler_banco()
 
     check(fake.recebeu_existentes == {"ja existe", "outro existente"}, "scraper recebeu os títulos existentes")
+    check(fake.recebeu_links == {"https://t.me/c/1/9"}, "scraper recebeu os links existentes")
     check(resp["success"] is True, "resposta de sucesso")
-    check(resp["imported"] == 2, f"2 importados (veio {resp['imported']})")
-    check(resp["skipped"] == 3, f"3 ignorados (veio {resp['skipped']})")
-    check(set(banco) == {"Ja Existe", "Outro Existente", "Novo Um", "Novo Dois"}, "banco tem só os 2 novos a mais")
+    check(resp["imported"] == 3, f"3 importados (veio {resp['imported']})")
+    check(resp["skipped"] == 4, f"4 ignorados (veio {resp['skipped']})")
+    check(set(banco) == {"Ja Existe", "Outro Existente", "Novo Um", "Novo Dois", "Novo Tres"},
+          "banco tem só os 3 novos a mais (legenda editada não duplicou)")
     if "Novo Um" in banco:
         novo = banco["Novo Um"]
         check(novo.andamento == "finalizado", "andamento derivado do título original")
@@ -169,7 +180,7 @@ async def testar_conexao_morta():
     banco = await ler_banco()
 
     check(contador["n"] == 3, f"gravação repetida numa conexão nova ({contador['n']} sessões abertas)")
-    check(resp["imported"] == 2, f"2 importados mesmo assim (veio {resp['imported']})")
+    check(resp["imported"] == 3, f"3 importados mesmo assim (veio {resp['imported']})")
     check({"Novo Um", "Novo Dois"} <= set(banco), "novos estão no banco")
 
 
