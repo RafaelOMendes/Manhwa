@@ -1492,15 +1492,125 @@ async def review_all_manhwas(limit: Optional[int] = None, db: AsyncSession = Dep
         log_error(e, context="ERRO CRÍTICO na revisão (/api/manhwas/review-all)")
         raise HTTPException(status_code=500, detail=f"Erro na revisão: {str(e)}")
 
+_IMPORT_STATUS_WORDS = r'(finalizado|em andamento|completo|hiato|dropped)'
+
+
+def _limpar_titulo_importado(raw_title: str) -> str:
+    """Remove sufixos de status ("- Finalizado", "(Completo)", ...) do título do post."""
+    clean_title = re.sub(rf'\s*[-–—|/]\s*{_IMPORT_STATUS_WORDS}\s*$', '', raw_title, flags=re.IGNORECASE)
+    clean_title = re.sub(rf'\s*[\(\[]{_IMPORT_STATUS_WORDS}[\)\]]\s*$', '', clean_title, flags=re.IGNORECASE)
+    clean_title = re.sub(rf'\s+{_IMPORT_STATUS_WORDS}\s*$', '', clean_title, flags=re.IGNORECASE)
+    return clean_title.strip()
+
+
+async def _buscar_titulos_existentes() -> set:
+    """Lê os títulos do banco numa sessão curta, fechada ANTES do scraping.
+
+    Se a leitura usasse a sessão do request, a conexão ficaria presa (e ociosa)
+    durante todo o scraping do Telegram — e o Neon derruba conexão ociosa.
+    """
+    ultima_excecao = None
+    for tentativa in (1, 2):
+        async with async_session_maker() as read_session:
+            try:
+                result = await read_session.execute(select(ManhwaModel.title))
+                return {title.lower() for title in result.scalars().all() if title}
+            except Exception as exc:
+                ultima_excecao = exc
+                await safe_rollback(read_session)
+                if tentativa == 1 and is_connection_closed_error(exc):
+                    print(f"   ⚠️  Conexão morta ao ler os títulos ({exc}). Repetindo numa conexão nova...")
+                    continue
+                raise
+    raise ultima_excecao
+
+
+async def _persist_telegram_import(manhwa_data_list: list, auto_status: str) -> tuple:
+    """Grava os manhwas encontrados pelo scraper numa sessão/conexão NOVA.
+
+    Mesmo motivo de `_persist_sync_updates`: o scraping (capas + stats de cada
+    tópico) leva minutos, e a conexão aberta antes dele já morreu quando ele
+    termina — antes isso estourava `connection is closed` e nada era importado.
+    A checagem de duplicados também é refeita aqui, na conexão nova e numa única
+    consulta, em vez de uma consulta por manhwa.
+
+    Tudo numa transação: ou entram todos, ou nenhum. Retorna `(importados, ignorados)`.
+    """
+    ultima_excecao = None
+    for tentativa in (1, 2):
+        imported = 0
+        skipped = 0
+        async with async_session_maker() as write_session:
+            try:
+                result = await write_session.execute(select(ManhwaModel.title))
+                existentes = {title.lower() for title in result.scalars().all() if title}
+
+                print("\n📝 Processando manhwas encontrados:")
+                for i, m_data in enumerate(manhwa_data_list, 1):
+                    title_display = m_data.get('title', 'Sem título')
+
+                    if m_data.get('skipped_because_exists'):
+                        skipped += 1
+                        print(f"   {i}. ⏭️  {title_display} — já existe (pulado no scraper)")
+                        continue
+
+                    raw_title = str(m_data.get('raw_title') or m_data['title'])
+                    clean_title = _limpar_titulo_importado(raw_title) or str(m_data['title']).strip()
+
+                    if m_data['title'].lower() in existentes or clean_title.lower() in existentes:
+                        skipped += 1
+                        print(f"   {i}. ⏭️  {title_display} — já existe no banco (pulado)")
+                        continue
+
+                    # Andamento vem do título original (antes de limpar).
+                    derived_andamento = "finalizado" if "finalizado" in raw_title.lower() else "andamento"
+
+                    write_session.add(ManhwaModel(
+                        title=clean_title,
+                        cover_url=m_data.get('cover_url'),
+                        status=auto_status,
+                        andamento=derived_andamento,
+                        current_chapter=0,
+                        total_chapters=m_data.get('total_chapters') or None,
+                        medium_reaction=m_data.get('medium_reaction') or None,
+                        rating=None,
+                        notes=m_data.get('notes', ''),
+                    ))
+                    # Evita duplicar se o mesmo título aparecer duas vezes no tópico.
+                    existentes.add(clean_title.lower())
+                    existentes.add(m_data['title'].lower())
+                    imported += 1
+                    chaps = m_data.get('total_chapters', '?')
+                    react = m_data.get('medium_reaction', '?')
+                    print(f"   {i}. ✅ {clean_title} — andamento: {derived_andamento} | caps: {chaps} | reações: {react}")
+
+                print("\n💾 Salvando no banco de dados...")
+                await write_session.commit()
+                print("   ✅ Banco atualizado.")
+                return imported, skipped
+            except Exception as exc:
+                ultima_excecao = exc
+                await safe_rollback(write_session)
+                if tentativa == 1 and is_connection_closed_error(exc):
+                    print(f"   ⚠️  Conexão morta ao salvar ({exc}). Repetindo numa conexão nova...")
+                    continue
+                print(f"   ❌ Falha ao salvar a importação: {exc}")
+                raise
+    raise ultima_excecao
+
+
 @app.post("/api/telegram/import")
-async def import_from_telegram(request: TelegramImportRequest, db: AsyncSession = Depends(get_db)):
+async def import_from_telegram(request: TelegramImportRequest):
     """
     Importa manhwas de um canal do Telegram
-    
+
     Requer configuração prévia das credenciais do Telegram no .env:
     - TELEGRAM_API_ID
     - TELEGRAM_API_HASH
     - TELEGRAM_PHONE
+
+    Não usa a sessão do request (`get_db`): o banco é lido antes e gravado depois
+    do scraping, cada um na sua conexão curta (ver `_persist_telegram_import`).
     """
     import_start = time.time()
     print("\n" + "=" * 60)
@@ -1509,94 +1619,37 @@ async def import_from_telegram(request: TelegramImportRequest, db: AsyncSession 
     print(f"🔗 Link: {request.channel_link}")
     print(f"📌 Status padrão: {request.auto_status}")
     print("=" * 60)
-    
+
     try:
         print("\n🔌 Conectando ao Telegram...")
         scraper = await get_telegram_scraper()
         print("   ✅ Conexão estabelecida.")
-        
+
         # Buscar títulos já existentes para ignorar no scraper e ganhar performance
         print("\n🔍 Buscando títulos já existentes no banco...")
-        result = await db.execute(select(ManhwaModel.title))
-        existing_titles = {title.lower() for title in result.scalars().all()}
+        existing_titles = await _buscar_titulos_existentes()
         print(f"   Títulos existentes: {len(existing_titles)}")
-        
+
         # Conectar e buscar um ou múltiplos manhwas a partir do tópico
         print("\n📥 Fazendo scraping do tópico do Telegram...")
         scrape_start = time.time()
         manhwa_data_list = await scraper.scrape_manhwa_topic(request.channel_link, existing_titles=existing_titles)
         scrape_elapsed = time.time() - scrape_start
         print(f"   ⏱️  Scraping concluído em {scrape_elapsed:.1f}s")
-            
+
         if not manhwa_data_list:
             print("⚠️  Nenhum dado encontrado no tópico.")
             print("=" * 60 + "\n")
             return {"success": False, "message": "Nenhum dado encontrado no tópico.", "imported": 0}
-            
+
         # Transformar para lista se ele resolver retornar 1 item só (compatibilidade)
         if isinstance(manhwa_data_list, dict):
             manhwa_data_list = [manhwa_data_list]
-        
+
         print(f"   📋 Manhwas encontrados no tópico: {len(manhwa_data_list)}")
-            
-        imported = 0
-        skipped = 0
-        
-        print("\n📝 Processando manhwas encontrados:")
-        for i, m_data in enumerate(manhwa_data_list, 1):
-            title_display = m_data.get('title', 'Sem título')
-            
-            if m_data.get('skipped_because_exists'):
-                skipped += 1
-                print(f"   {i}. ⏭️  {title_display} — já existe (pulado no scraper)")
-                continue
-                
-            title_to_search = m_data['title']
-            result = await db.execute(select(ManhwaModel).where(ManhwaModel.title.ilike(title_to_search)))
-            db_manhwa = result.scalar_one_or_none()
-            
-            if db_manhwa:
-                skipped += 1
-                print(f"   {i}. ⏭️  {title_display} — já existe no banco (pulado)")
-                continue
-            
-            # Detectar andamento pelo título original (antes de limpar)
-            raw_title = str(m_data.get('raw_title', m_data['title']))
-            title_lower = raw_title.lower()
-            if "finalizado" in title_lower:
-                derived_andamento = "finalizado"
-            else:
-                derived_andamento = "andamento"
-            
-            # Limpar título: remover sufixos como "Finalizado", "Em Andamento", etc.
-            _status_words = r'(finalizado|em andamento|completo|hiato|dropped)'
-            clean_title = re.sub(rf'\s*[-–—|/]\s*{_status_words}\s*$', '', raw_title, flags=re.IGNORECASE)
-            clean_title = re.sub(rf'\s*[\(\[]{_status_words}[\)\]]\s*$', '', clean_title, flags=re.IGNORECASE)
-            clean_title = re.sub(rf'\s+{_status_words}\s*$', '', clean_title, flags=re.IGNORECASE)
-            clean_title = clean_title.strip()
-            
-            new_manhwa = ManhwaModel(
-                title=clean_title,
-                cover_url=m_data.get('cover_url'),
-                status=request.auto_status,
-                andamento=derived_andamento,
-                current_chapter=0,
-                total_chapters=m_data.get('total_chapters') or None,
-                medium_reaction=m_data.get('medium_reaction') or None,
-                rating=None,
-                notes=m_data.get('notes', ''),
-            )
-            db.add(new_manhwa)
-            imported += 1
-            chaps = m_data.get('total_chapters', '?')
-            react = m_data.get('medium_reaction', '?')
-            print(f"   {i}. ✅ {clean_title} — andamento: {derived_andamento} | caps: {chaps} | reações: {react}")
-            
-        # Salvar alterações no banco
-        print("\n💾 Salvando no banco de dados...")
-        await db.commit()
-        print("   ✅ Banco atualizado.")
-        
+
+        imported, skipped = await _persist_telegram_import(manhwa_data_list, request.auto_status)
+
         total_elapsed = time.time() - import_start
         print(f"\n{'=' * 60}")
         print(f"✅ IMPORTAÇÃO CONCLUÍDA")
@@ -1605,7 +1658,7 @@ async def import_from_telegram(request: TelegramImportRequest, db: AsyncSession 
         print(f"   Ignorados:   {skipped}")
         print(f"   Tempo total: {total_elapsed:.1f}s")
         print(f"{'=' * 60}\n")
-        
+
         return {
             "success": True,
             "imported": imported,
@@ -1613,25 +1666,29 @@ async def import_from_telegram(request: TelegramImportRequest, db: AsyncSession 
             "total_found": len(manhwa_data_list),
             "message": f"Sincronização concluída! {imported} importados, {skipped} ignorados."
         }
-        
-    except ImportError:
+
+    except ImportError as e:
         print("❌ ERRO: Módulo telegram_scraper não encontrado.")
+        log_error(e, context="ImportError na importação do Telegram (/api/telegram/import)")
         raise HTTPException(
             status_code=500,
             detail="Módulo telegram_scraper não encontrado. Instale as dependências: pip install telethon cryptg"
         )
     except ValueError as e:
         print(f"❌ ERRO de configuração: {str(e)}")
+        log_error(e, context=f"Erro na importação do Telegram (/api/telegram/import) — link: {request.channel_link}")
         raise HTTPException(
             status_code=400,
             detail=f"Erro de configuração: {str(e)}"
         )
     except Exception as e:
         print(f"❌ ERRO na importação: {str(e)}")
+        log_error(e, context=f"Erro na importação do Telegram (/api/telegram/import) — link: {request.channel_link}")
         raise HTTPException(
             status_code=500,
             detail=f"Erro ao importar do Telegram: {str(e)}"
         )
+
 
 @app.get("/api/telegram/test")
 def test_telegram_config():

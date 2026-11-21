@@ -30,9 +30,9 @@
     "semantic_hash": "7ef9f5edc693e896e11c7238d0f973ce"
   },
   "backend/main.py": {
-    "mtime": 1794307179.4886546,
-    "seen": 1794307489.4055943,
-    "ast_hash": "fe330eb447ca9ffbae702953729b2dd5",
+    "mtime": 1795223441.9519296,
+    "seen": 1795223511.5579822,
+    "ast_hash": "8b3f32ed5eb826624f903f4299bb31ab",
     "semantic_hash": ""
   },
   "backend/models.py": {
@@ -711,6 +711,12 @@
     "mtime": 1794355596.4109056,
     "seen": 1794355673.4548097,
     "ast_hash": "986e8eb8110da316acd90b89a9800c3e",
+    "semantic_hash": ""
+  },
+  "backend/test_telegram_import.py": {
+    "mtime": 1795223480.9486756,
+    "seen": 1795223511.5579822,
+    "ast_hash": "01be96d705c268958189b7c1363169c1",
     "semantic_hash": ""
   },
   "frontend/package-lock.json": {
