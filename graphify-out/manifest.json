@@ -30,9 +30,9 @@
     "semantic_hash": "7ef9f5edc693e896e11c7238d0f973ce"
   },
   "backend/main.py": {
-    "mtime": 1795302739.9156616,
-    "seen": 1795302775.6656916,
-    "ast_hash": "13eca7086de70e9c5fce2d6c31c8bd7c",
+    "mtime": 1795304265.143836,
+    "seen": 1795304320.3240893,
+    "ast_hash": "263bc15bd43303ea665b48a392a85f2e",
     "semantic_hash": ""
   },
   "backend/models.py": {
@@ -42,9 +42,9 @@
     "semantic_hash": "cdeb052ee6524fa62d15cd87bd7dfb9b"
   },
   "backend/telegram_scraper.py": {
-    "mtime": 1795302563.3280022,
-    "seen": 1795302775.6656916,
-    "ast_hash": "4cb5bd54569299b89a9bafb3a198a833",
+    "mtime": 1795304210.437386,
+    "seen": 1795304320.3240893,
+    "ast_hash": "d2460b8707212ae242eb217da56403da",
     "semantic_hash": ""
   },
   "frontend/.eslintrc.json": {
@@ -714,9 +714,9 @@
     "semantic_hash": ""
   },
   "backend/test_telegram_import.py": {
-    "mtime": 1795302574.6858277,
-    "seen": 1795302775.6656916,
-    "ast_hash": "4e3c3b91223182fa72a7a93951db0bb1",
+    "mtime": 1795304265.2248328,
+    "seen": 1795304320.3240893,
+    "ast_hash": "115974216f7b480ea9599ea0dab38bac",
     "semantic_hash": ""
   },
   "backend/backups/titles_2026-11-20_235234.json": {
@@ -732,15 +732,15 @@
     "semantic_hash": ""
   },
   "backend/test_title_utils.py": {
-    "mtime": 1795229517.5239835,
-    "seen": 1795229576.8091955,
-    "ast_hash": "12042e1e4ed3b51a809c0348f5d63861",
+    "mtime": 1795304300.7946398,
+    "seen": 1795304320.3240893,
+    "ast_hash": "868a0d7f69c48f767eccf1c4de72a876",
     "semantic_hash": ""
   },
   "backend/title_utils.py": {
-    "mtime": 1795302557.333068,
-    "seen": 1795302775.6656916,
-    "ast_hash": "7d4c7c52291f90f394eb65972356985f",
+    "mtime": 1795304210.4383864,
+    "seen": 1795304320.3240893,
+    "ast_hash": "92a5d98e11942c17b56d7981c7c1a7b8",
     "semantic_hash": ""
   },
   "backend/backups/titles_2026-11-20_235659.json": {
@@ -753,6 +753,18 @@
     "mtime": 1795302736.0908575,
     "seen": 1795302775.6656916,
     "ast_hash": "75214d9847ffdac2ed567b4cc51f101a",
+    "semantic_hash": ""
+  },
+  "backend/backups/titles_decisoes_2026-11-21.json": {
+    "mtime": 1795303992.8114238,
+    "seen": 1795304320.3240893,
+    "ast_hash": "ef53afe96a2515286435542998a6de43",
+    "semantic_hash": ""
+  },
+  "backend/backups/titles_typos_2026-11-21.json": {
+    "mtime": 1795303580.3114886,
+    "seen": 1795304320.3240893,
+    "ast_hash": "084c447a70aab821994571c1831a41df",
     "semantic_hash": ""
   },
   "frontend/package-lock.json": {

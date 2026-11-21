@@ -54,6 +54,9 @@ SCRAPED = [
     # Legenda de um já cadastrado foi editada (o caso do "#Comic"/"(Cancelado)"):
     # título diferente, mesmo link do tópico → pula.
     {"title": "Nome Editado", "raw_title": "Nome Editado (Cancelado)", "notes": "http://t.me/c/1/9/"},
+    # Nome corrigido à mão no banco ("Nome Certo"), legenda continua com o nome
+    # antigo e o link mudou — só o id do post (na capa) reconhece.
+    {"title": "Nome Antigo", "raw_title": "Nome Antigo", "notes": "https://t.me/c/1/77", "post_id": 500},
     # Lixo na legenda sai do título.
     {"title": "Novo Tres", "raw_title": "IA - Novo Tres (em andamento)🔞", "notes": "https://t.me/c/1/6"},
 ]
@@ -63,10 +66,15 @@ class FakeScraper:
     def __init__(self):
         self.recebeu_existentes = None
         self.recebeu_links = None
+        self.recebeu_posts = None
+        self.kwargs = None
 
-    async def scrape_manhwa_topic(self, link, existing_titles=None, existing_links=None):
+    async def scrape_manhwa_topic(self, link, existing_titles=None, existing_links=None,
+                                  existing_post_ids=None, **kwargs):
         self.recebeu_existentes = set(existing_titles or ())
         self.recebeu_links = set(existing_links or ())
+        self.recebeu_posts = set(existing_post_ids or ())
+        self.kwargs = kwargs
         await asyncio.sleep(0)  # o scraping real leva minutos
         return [dict(m) for m in SCRAPED]
 
@@ -86,9 +94,11 @@ async def preparar_banco():
         await conn.run_sync(database.Base.metadata.drop_all)
         await conn.run_sync(database.Base.metadata.create_all)
     async with database.async_session_maker() as session:
-        for titulo, link in (("Ja Existe", "https://t.me/c/1/9"), ("Outro Existente", None)):
+        for titulo, link, capa in (("Ja Existe", "https://t.me/c/1/9", None),
+                                   ("Outro Existente", None, None),
+                                   ("Nome Certo", "https://t.me/c/1/50", "/covers/cover_Nome_Antigo_500.jpg")):
             session.add(ManhwaModel(title=titulo, status="reading", andamento="andamento",
-                                    current_chapter=0, download=False, notes=link))
+                                    current_chapter=0, download=False, notes=link, cover_url=capa))
         await session.commit()
 
 
@@ -152,13 +162,16 @@ async def testar_import_normal():
     resp = await main.import_from_telegram(request())
     banco = await ler_banco()
 
-    check(fake.recebeu_existentes == {"ja existe", "outro existente"}, "scraper recebeu os títulos existentes")
-    check(fake.recebeu_links == {"t.me/c/1/9"}, "scraper recebeu os links existentes")
+    check(fake.recebeu_existentes == {"ja existe", "outro existente", "nome certo"}, "scraper recebeu os títulos existentes")
+    check(fake.recebeu_links == {"t.me/c/1/9", "t.me/c/1/50"}, "scraper recebeu os links existentes")
+    check(fake.recebeu_posts == {500}, "scraper recebeu os ids de post (das capas)")
+    check(fake.kwargs.get("min_id") == 1741 and fake.kwargs.get("dry_run") is False,
+          f"padrão: a partir da msg 1741, sem simulação (veio {fake.kwargs})")
     check(resp["success"] is True, "resposta de sucesso")
     check(resp["imported"] == 3, f"3 importados (veio {resp['imported']})")
-    check(resp["skipped"] == 4, f"4 ignorados (veio {resp['skipped']})")
-    check(set(banco) == {"Ja Existe", "Outro Existente", "Novo Um", "Novo Dois", "Novo Tres"},
-          "banco tem só os 3 novos a mais (legenda editada não duplicou)")
+    check(resp["skipped"] == 5, f"5 ignorados (veio {resp['skipped']})")
+    check(set(banco) == {"Ja Existe", "Outro Existente", "Nome Certo", "Novo Um", "Novo Dois", "Novo Tres"},
+          "banco tem só os 3 novos a mais (legenda editada e nome corrigido não duplicaram)")
     if "Novo Um" in banco:
         novo = banco["Novo Um"]
         check(novo.andamento == "finalizado", "andamento derivado do título original")
@@ -203,9 +216,29 @@ async def testar_erro_de_gravacao():
     check(antes == depois, "nada foi salvo")
 
 
+async def testar_simulacao():
+    print("\n" + "=" * 60)
+    print("PARTE 4 — simulação (dry_run) desde o início do tópico")
+    await preparar_banco()
+    fake = instalar_scraper_falso()
+    main.async_session_maker = database.async_session_maker
+
+    antes = set(await ler_banco())
+    req = main.TelegramImportRequest(channel_link="https://t.me/c/1/1", from_message_id=0, dry_run=True)
+    resp = await main.import_from_telegram(req)
+    depois = set(await ler_banco())
+
+    check(fake.kwargs.get("min_id") == 0 and fake.kwargs.get("dry_run") is True, "repassa min_id=0 e dry_run")
+    check(antes == depois, "nada foi gravado")
+    nomes = [m["title"] for m in resp["would_import"]]
+    check(nomes == ["Novo Um", "Novo Dois", "Novo Tres"], f"lista o que entraria (veio {nomes})")
+    check(resp["skipped"] == {"post": 1, "link": 1, "titulo": 2, "repetido_no_topico": 1}, f"motivos (veio {resp['skipped']})")
+
+
 async def main_async():
     try:
         await testar_import_normal()
+        await testar_simulacao()
         await testar_conexao_morta()
         await testar_erro_de_gravacao()
     finally:

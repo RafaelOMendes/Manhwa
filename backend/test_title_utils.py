@@ -5,7 +5,7 @@ Os casos são títulos reais que entraram sujos no banco pelo import do Telegram
 """
 import sys
 
-from title_utils import derive_andamento, normalize_title, pick_title_line, title_key
+from title_utils import derive_andamento, normalize_title, pick_title_line, post_id_from_cover, title_key
 
 falhas = []
 
@@ -90,6 +90,11 @@ def main():
     check(derive_andamento("Hidden Love ( em andamento)"), "andamento", "em andamento")
     check(derive_andamento("Lit The Supreme Being (Cancelado)"), "andamento", "cancelado não é finalizado")
     check(title_key("Hidden Love ( em andamento)"), title_key("hidden love"), "chave ignora status e caixa")
+    print("post_id_from_cover")
+    check(post_id_from_cover("/covers/cover_Beginning_After_The_End_em_25873.jpg"), 25873, "id do post no nome da capa")
+    check(post_id_from_cover("/covers/cover_N_1000_197577.jpg"), 197577, "nome com número antes do id")
+    check(post_id_from_cover(None), None, "sem capa")
+    check(post_id_from_cover("https://exemplo.com/capa.png"), None, "capa de fora")
 
     print()
     if falhas:

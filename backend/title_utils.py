@@ -9,6 +9,10 @@ dessa limpeza — scraper, import e o script de migração do banco usam ele.
 """
 import re
 
+# Posts do índice com id <= este ficam de fora do import por padrão (as mensagens
+# mais antigas do tópico nunca tinham sido importadas). `0` = o tópico inteiro.
+DEFAULT_MIN_MESSAGE_ID = 1741
+
 # Palavras de status que aparecem coladas no título.
 _STATUS = (
     r"(?:em\s*[.,]?\s*andamento|andamento|finalizad[oa]|complet[oa]|conclu[ií]d[oa]|"
@@ -101,6 +105,16 @@ def normalize_title(raw: str) -> str:
     s = re.sub(r"\s-(?=[^\s\d-])", " - ", s)
     s = re.sub(r"\s+", " ", s).strip()
     return s or (raw or "").strip()
+
+
+def post_id_from_cover(cover_url: str):
+    """Id do post do Telegram de onde o manhwa veio, gravado no nome da capa
+    (`/covers/cover_<nome>_<id>.jpg`, ver scraper). None se não der pra saber.
+
+    É a identidade mais estável do manhwa: não muda quando o canal edita a
+    legenda nem quando o nome é corrigido no banco."""
+    m = re.search(r"_(\d+)\.jpg$", cover_url or "")
+    return int(m.group(1)) if m else None
 
 
 def link_key(link: str) -> str:

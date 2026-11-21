@@ -4,7 +4,7 @@ import re
 import html
 import time
 from telethon import TelegramClient
-from title_utils import normalize_title, pick_title_line, title_key, link_key
+from title_utils import normalize_title, pick_title_line, title_key, link_key, DEFAULT_MIN_MESSAGE_ID
 from telethon.tl.types import MessageService, MessageActionTopicCreate, Message, DocumentAttributeFilename
 from telethon.tl.functions.channels import GetForumTopicsByIDRequest
 from telethon.errors import (
@@ -430,12 +430,17 @@ class TelegramManhwaScraper:
         except Exception as e:
             return {"success": False, "message": f"Erro: {str(e)}", "downloaded": 0, "skipped": 0, "errors": 0}
     
-    async def scrape_manhwa_topic(self, topic_link: str, existing_titles: set = None, existing_links: set = None):
+    async def scrape_manhwa_topic(self, topic_link: str, existing_titles: set = None, existing_links: set = None,
+                                  existing_post_ids: set = None, min_id: int = DEFAULT_MIN_MESSAGE_ID,
+                                  dry_run: bool = False):
         """
-        Lê apenas um tópico. O nome do manhwa é o nome do tópico.
-        A partir da primeira mensagem deste tópico:
-        - Obtém o link da imagem (cover)
-        - Obtém o link para os capítulos (no texto)
+        Lê os posts (foto + legenda) de um tópico do índice. Cada post vira um manhwa:
+        - nome = primeira linha de verdade da legenda (ver title_utils)
+        - capa = foto do post, salva como cover_<nome>_<id do post>.jpg
+        - notes = link pro tópico de capítulos
+
+        `min_id`: só posts com id maior que este (0 = o tópico inteiro).
+        `dry_run`: não baixa capa nem lê o tópico de capítulos — só diz o que entraria.
         """
         scrape_start = time.time()
         print(f"\n   🔍 Scraper: Analisando tópico {topic_link}")
@@ -464,9 +469,9 @@ class TelegramManhwaScraper:
             
             # Buscar as mensagens do tópico (reply_to=topic_id)
             print(f"   📨 Buscando mensagens do tópico...")
-            msgs = await self.client.get_messages(chat, reply_to=topic_id, min_id=1741, limit=None, reverse=True)
+            msgs = await self.client.get_messages(chat, reply_to=topic_id, min_id=max(int(min_id or 0), 0), limit=None, reverse=True)
             if not msgs:
-                msgs_raw = await self.client.get_messages(chat, min_id=1741, limit=None)
+                msgs_raw = await self.client.get_messages(chat, min_id=max(int(min_id or 0), 0), limit=None)
                 msgs = [m for m in msgs_raw if m]
             
             print(f"   📨 Total de mensagens: {len(msgs)}")
@@ -500,15 +505,35 @@ class TelegramManhwaScraper:
                         # Remover pontuação final que pode ter sido capturada
                         chapter_link = links[0].rstrip('.,;:)>]"\'')
 
-                # Já existe? Compara pelo título normalizado E pelo link do tópico de
-                # capítulos — o canal edita legendas (status novo, hashtag), e só o
-                # título não basta pra reconhecer o mesmo manhwa.
-                already_title = bool(existing_titles) and title_key(msg_title) in existing_titles
-                already_link = bool(existing_links) and bool(chapter_link) and link_key(chapter_link) in existing_links
-                if already_title or already_link:
+                # Já existe? Em ordem de confiança:
+                #  1. o MESMO post (id da mensagem, gravado no nome da capa) — sobrevive
+                #     a legenda editada E a nome corrigido à mão no banco;
+                #  2. o mesmo tópico de capítulos (link);
+                #  3. o mesmo nome normalizado (repostagem sem link igual).
+                motivo = None
+                if existing_post_ids and msg.id in existing_post_ids:
+                    motivo = "post"
+                elif existing_links and chapter_link and link_key(chapter_link) in existing_links:
+                    motivo = "link"
+                elif existing_titles and title_key(msg_title) in existing_titles:
+                    motivo = "titulo"
+                if motivo:
                     manhwas_encontrados.append({
                         "title": msg_title,
-                        "skipped_because_exists": True
+                        "raw_title": raw_title,
+                        "post_id": msg.id,
+                        "skipped_because_exists": True,
+                        "skip_reason": motivo,
+                    })
+                    continue
+
+                if dry_run:
+                    # Simulação: nada de baixar capa nem varrer o tópico de capítulos.
+                    manhwas_encontrados.append({
+                        "title": msg_title,
+                        "raw_title": raw_title,
+                        "notes": chapter_link,
+                        "post_id": msg.id,
                     })
                     continue
 
@@ -538,6 +563,7 @@ class TelegramManhwaScraper:
                     "title": msg_title,
                     "raw_title": raw_title,
                     "notes": chapter_link,
+                    "post_id": msg.id,
                     "cover_url": cover_url,
                     "total_chapters": total_chapters,
                     "medium_reaction": medium_reaction

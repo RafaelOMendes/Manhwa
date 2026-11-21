@@ -26,7 +26,9 @@ from models import Manhwa as ManhwaModel, ChapterProgress
 from error_logger import log_error
 from chapter_progress_dedup import remover_duplicatas_progress
 from cbz_pages import listar_paginas, dimensoes_paginas
-from title_utils import normalize_title, derive_andamento, title_key, link_key
+from title_utils import (
+    normalize_title, derive_andamento, title_key, link_key, post_id_from_cover, DEFAULT_MIN_MESSAGE_ID,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -176,6 +178,10 @@ class Manhwa(ManhwaBase):
 class TelegramImportRequest(BaseModel):
     channel_link: str
     auto_status: str = "plan_to_read"
+    # Só posts com id maior que este. 0 = o tópico inteiro, desde a 1ª mensagem.
+    from_message_id: int = DEFAULT_MIN_MESSAGE_ID
+    # true = só simula: não baixa capa, não lê tópico de capítulos, não grava nada.
+    dry_run: bool = False
 
 
 class SyncResponse(BaseModel):
@@ -1581,20 +1587,52 @@ async def review_all_manhwas(limit: Optional[int] = None, db: AsyncSession = Dep
         raise HTTPException(status_code=500, detail=f"Erro na revisão: {str(e)}")
 
 async def _ler_existentes(session) -> tuple:
-    """`(chaves de título normalizadas, links de tópico)` do que já está no banco.
+    """`(chaves de título, links de tópico, ids de post)` do que já está no banco.
 
-    O link do tópico de capítulos (`notes`) é o que identifica o manhwa de verdade:
-    o canal edita legendas (põe "(Cancelado)", uma hashtag "#Comic" na 1ª linha...),
-    e comparar só o título fazia o import criar uma cópia a cada edição.
+    O id do post do índice (no nome da capa) e o link do tópico de capítulos
+    (`notes`) identificam o manhwa de verdade: o canal edita legendas (põe
+    "(Cancelado)", uma hashtag "#Comic" na 1ª linha...) e os nomes são corrigidos
+    no banco — comparar só o título fazia o import criar uma cópia a cada edição.
     """
-    result = await session.execute(select(ManhwaModel.title, ManhwaModel.notes))
-    titulos, links = set(), set()
-    for title, notes in result.all():
+    result = await session.execute(select(ManhwaModel.title, ManhwaModel.notes, ManhwaModel.cover_url))
+    titulos, links, posts = set(), set(), set()
+    for title, notes, cover_url in result.all():
         if title:
             titulos.add(title_key(title))
         if notes and notes.strip():
             links.add(link_key(notes))
-    return titulos, links
+        post_id = post_id_from_cover(cover_url)
+        if post_id is not None:
+            posts.add(post_id)
+    return titulos, links, posts
+
+
+def _motivo_existente(m_data: dict, titulos: set, links: set, posts: set):
+    """Por que esse item do scraper já está no banco (`post`/`link`/`titulo`), ou None.
+
+    Mesma ordem do scraper: o post (id na capa) é o sinal mais forte, depois o
+    tópico de capítulos, por último o nome normalizado."""
+    post_id = m_data.get('post_id')
+    if post_id is not None and post_id in posts:
+        return "post"
+    link = link_key(m_data.get('notes'))
+    if link and link in links:
+        return "link"
+    raw_title = str(m_data.get('raw_title') or m_data.get('title') or '')
+    if title_key(normalize_title(raw_title) or str(m_data.get('title') or '')) in titulos:
+        return "titulo"
+    return None
+
+
+def _marcar_como_existente(m_data: dict, titulos: set, links: set, posts: set) -> None:
+    """Registra o item nos conjuntos, pra uma 2ª ocorrência no mesmo tópico ser pulada."""
+    raw_title = str(m_data.get('raw_title') or m_data.get('title') or '')
+    titulos.add(title_key(normalize_title(raw_title) or str(m_data.get('title') or '')))
+    link = link_key(m_data.get('notes'))
+    if link:
+        links.add(link)
+    if m_data.get('post_id') is not None:
+        posts.add(m_data['post_id'])
 
 
 async def _buscar_titulos_existentes() -> tuple:
@@ -1635,7 +1673,7 @@ async def _persist_telegram_import(manhwa_data_list: list, auto_status: str) -> 
         skipped = 0
         async with async_session_maker() as write_session:
             try:
-                existentes, links_existentes = await _ler_existentes(write_session)
+                existentes, links_existentes, posts_existentes = await _ler_existentes(write_session)
 
                 print("\n📝 Processando manhwas encontrados:")
                 for i, m_data in enumerate(manhwa_data_list, 1):
@@ -1648,9 +1686,8 @@ async def _persist_telegram_import(manhwa_data_list: list, auto_status: str) -> 
 
                     raw_title = str(m_data.get('raw_title') or m_data['title'])
                     clean_title = normalize_title(raw_title) or str(m_data['title']).strip()
-                    link = link_key(m_data.get('notes'))
 
-                    if title_key(clean_title) in existentes or (link and link in links_existentes):
+                    if _motivo_existente(m_data, existentes, links_existentes, posts_existentes):
                         skipped += 1
                         print(f"   {i}. ⏭️  {title_display} — já existe no banco (pulado)")
                         continue
@@ -1670,9 +1707,7 @@ async def _persist_telegram_import(manhwa_data_list: list, auto_status: str) -> 
                         notes=m_data.get('notes', ''),
                     ))
                     # Evita duplicar se o mesmo manhwa aparecer duas vezes no tópico.
-                    existentes.add(title_key(clean_title))
-                    if link:
-                        links_existentes.add(link)
+                    _marcar_como_existente(m_data, existentes, links_existentes, posts_existentes)
                     imported += 1
                     chaps = m_data.get('total_chapters', '?')
                     react = m_data.get('medium_reaction', '?')
@@ -1691,6 +1726,39 @@ async def _persist_telegram_import(manhwa_data_list: list, auto_status: str) -> 
                 print(f"   ❌ Falha ao salvar a importação: {exc}")
                 raise
     raise ultima_excecao
+
+
+def _resumo_simulacao(manhwa_data_list: list, titulos: set, links: set, posts: set) -> dict:
+    """Resposta do `dry_run`: o que entraria e por que o resto foi pulado.
+
+    Usa as mesmas regras de `_persist_telegram_import` — contra o banco e dentro
+    do próprio lote (mesmo manhwa postado duas vezes no tópico só entra uma vez)."""
+    pulados = {"post": 0, "link": 0, "titulo": 0, "repetido_no_topico": 0}
+    titulos, links, posts = set(titulos), set(links), set(posts)
+    do_banco = (set(titulos), set(links), set(posts))
+    novos = []
+    for m in manhwa_data_list:
+        if m.get('skipped_because_exists'):
+            pulados[m.get('skip_reason') or 'titulo'] += 1
+            continue
+        motivo = _motivo_existente(m, *do_banco)
+        if motivo:
+            pulados[motivo] += 1
+            continue
+        if _motivo_existente(m, titulos, links, posts):
+            pulados["repetido_no_topico"] += 1
+            continue
+        _marcar_como_existente(m, titulos, links, posts)
+        novos.append({
+            "post_id": m.get('post_id'), "title": m['title'],
+            "raw_title": m.get('raw_title'), "notes": m.get('notes'),
+        })
+    print(f"   🧪 Simulação: {len(novos)} entrariam, pulados {pulados}")
+    return {
+        "success": True, "dry_run": True,
+        "would_import": novos, "would_import_count": len(novos),
+        "skipped": pulados, "total_found": len(manhwa_data_list),
+    }
 
 
 @app.post("/api/telegram/import")
@@ -1712,6 +1780,9 @@ async def import_from_telegram(request: TelegramImportRequest):
     print(f"⏰ Horário: {datetime.now().strftime('%H:%M:%S')}")
     print(f"🔗 Link: {request.channel_link}")
     print(f"📌 Status padrão: {request.auto_status}")
+    print(f"📨 A partir da mensagem: {request.from_message_id or 'início do tópico'}")
+    if request.dry_run:
+        print("🧪 SIMULAÇÃO — nada será gravado")
     print("=" * 60)
 
     try:
@@ -1721,14 +1792,15 @@ async def import_from_telegram(request: TelegramImportRequest):
 
         # Buscar títulos já existentes para ignorar no scraper e ganhar performance
         print("\n🔍 Buscando títulos já existentes no banco...")
-        existing_titles, existing_links = await _buscar_titulos_existentes()
+        existing_titles, existing_links, existing_posts = await _buscar_titulos_existentes()
         print(f"   Títulos existentes: {len(existing_titles)}")
 
         # Conectar e buscar um ou múltiplos manhwas a partir do tópico
         print("\n📥 Fazendo scraping do tópico do Telegram...")
         scrape_start = time.time()
         manhwa_data_list = await scraper.scrape_manhwa_topic(
-            request.channel_link, existing_titles=existing_titles, existing_links=existing_links
+            request.channel_link, existing_titles=existing_titles, existing_links=existing_links,
+            existing_post_ids=existing_posts, min_id=request.from_message_id, dry_run=request.dry_run,
         )
         scrape_elapsed = time.time() - scrape_start
         print(f"   ⏱️  Scraping concluído em {scrape_elapsed:.1f}s")
@@ -1743,6 +1815,9 @@ async def import_from_telegram(request: TelegramImportRequest):
             manhwa_data_list = [manhwa_data_list]
 
         print(f"   📋 Manhwas encontrados no tópico: {len(manhwa_data_list)}")
+
+        if request.dry_run:
+            return _resumo_simulacao(manhwa_data_list, existing_titles, existing_links, existing_posts)
 
         imported, skipped = await _persist_telegram_import(manhwa_data_list, request.auto_status)
 
