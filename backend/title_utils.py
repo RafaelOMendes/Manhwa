@@ -103,6 +103,14 @@ def normalize_title(raw: str) -> str:
     return s or (raw or "").strip()
 
 
+def link_key(link: str) -> str:
+    """Chave de comparação do link do tópico (`notes`): ignora http/https, www,
+    barra/pontuação no fim e caixa. "" se não há link."""
+    s = (link or "").strip().lower()
+    s = re.sub(r"^https?://(www\.)?", "", s)
+    return s.rstrip("/.,;:)>]\"'")
+
+
 def title_key(title: str) -> str:
     """Chave de comparação (dedup): normalizado + minúsculo."""
     return normalize_title(title).casefold()

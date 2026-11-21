@@ -30,9 +30,9 @@
     "semantic_hash": "7ef9f5edc693e896e11c7238d0f973ce"
   },
   "backend/main.py": {
-    "mtime": 1795229455.850637,
-    "seen": 1795229576.8091955,
-    "ast_hash": "1415b3ecc6ec349c0eb0807436c8c1ce",
+    "mtime": 1795302739.9156616,
+    "seen": 1795302775.6656916,
+    "ast_hash": "13eca7086de70e9c5fce2d6c31c8bd7c",
     "semantic_hash": ""
   },
   "backend/models.py": {
@@ -42,9 +42,9 @@
     "semantic_hash": "cdeb052ee6524fa62d15cd87bd7dfb9b"
   },
   "backend/telegram_scraper.py": {
-    "mtime": 1795229415.8573706,
-    "seen": 1795229576.8091955,
-    "ast_hash": "f5375ef0811b9f1a5b74bef48776cd32",
+    "mtime": 1795302563.3280022,
+    "seen": 1795302775.6656916,
+    "ast_hash": "4cb5bd54569299b89a9bafb3a198a833",
     "semantic_hash": ""
   },
   "frontend/.eslintrc.json": {
@@ -714,9 +714,9 @@
     "semantic_hash": ""
   },
   "backend/test_telegram_import.py": {
-    "mtime": 1795229475.5976071,
-    "seen": 1795229576.8091955,
-    "ast_hash": "19431d2d0d6baffcbadc8eaf211c814b",
+    "mtime": 1795302574.6858277,
+    "seen": 1795302775.6656916,
+    "ast_hash": "4e3c3b91223182fa72a7a93951db0bb1",
     "semantic_hash": ""
   },
   "backend/backups/titles_2026-11-20_235234.json": {
@@ -738,9 +738,21 @@
     "semantic_hash": ""
   },
   "backend/title_utils.py": {
-    "mtime": 1795229513.618929,
-    "seen": 1795229576.8091955,
-    "ast_hash": "047307b7a6372a9d7c2f6f9abda2a011",
+    "mtime": 1795302557.333068,
+    "seen": 1795302775.6656916,
+    "ast_hash": "7d4c7c52291f90f394eb65972356985f",
+    "semantic_hash": ""
+  },
+  "backend/backups/titles_2026-11-20_235659.json": {
+    "mtime": 1795229819.2872243,
+    "seen": 1795302775.6656916,
+    "ast_hash": "eed327b3e1321178466ec584598fef08",
+    "semantic_hash": ""
+  },
+  "backend/test_rename_manhwa.py": {
+    "mtime": 1795302736.0908575,
+    "seen": 1795302775.6656916,
+    "ast_hash": "75214d9847ffdac2ed567b4cc51f101a",
     "semantic_hash": ""
   },
   "frontend/package-lock.json": {

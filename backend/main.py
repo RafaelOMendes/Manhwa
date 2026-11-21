@@ -26,7 +26,7 @@ from models import Manhwa as ManhwaModel, ChapterProgress
 from error_logger import log_error
 from chapter_progress_dedup import remover_duplicatas_progress
 from cbz_pages import listar_paginas, dimensoes_paginas
-from title_utils import normalize_title, derive_andamento, title_key
+from title_utils import normalize_title, derive_andamento, title_key, link_key
 
 logger = logging.getLogger(__name__)
 
@@ -304,7 +304,14 @@ async def update_manhwa(manhwa_id: int, manhwa: ManhwaUpdate, db: AsyncSession =
     
     if not db_manhwa:
         raise HTTPException(status_code=404, detail="Manhwa não encontrado")
-    
+
+    # A pasta dos .cbz sai do título: renomear o manhwa sem renomear a pasta fazia
+    # os capítulos "sumirem" e o download-all baixar tudo de novo numa pasta nova.
+    manhwa.title = (manhwa.title or "").strip() or db_manhwa.title
+    pasta_renomeada = await asyncio.to_thread(
+        _renomear_pasta_download, db_manhwa.title, manhwa.title
+    )
+
     # Atualizar campos
     for key, value in manhwa.model_dump().items():
         # `total_chapters` é a contagem de .cbz do acervo (sync/review/files), não
@@ -313,10 +320,15 @@ async def update_manhwa(manhwa_id: int, manhwa: ManhwaUpdate, db: AsyncSession =
         if key == "total_chapters" and not value and db_manhwa.total_chapters:
             continue
         setattr(db_manhwa, key, value)
-    
-    await db.commit()
+
+    try:
+        await db.commit()
+    except Exception:
+        if pasta_renomeada:  # banco não mudou → pasta volta pro nome antigo
+            await asyncio.to_thread(os.rename, pasta_renomeada[1], pasta_renomeada[0])
+        raise
     await db.refresh(db_manhwa)
-    
+
     return db_manhwa.to_dict()
 
 @app.delete("/api/manhwas/{manhwa_id}", status_code=204)
@@ -337,6 +349,80 @@ def _manhwa_download_dir(title: str) -> str:
     """Diretório dos .cbz de um manhwa — mesmo saneamento de nome usado pelo scraper."""
     safe_name = "".join(c for c in title if c.isalnum() or c in " _-().").strip()
     return os.path.join(DOWNLOAD_DIR, safe_name or "Manhwa_Desconhecido")
+
+
+def _pasta_existente(title: str) -> Optional[str]:
+    """Pasta que JÁ existe em disco pros .cbz desse título, ou None.
+
+    Primeiro a pasta exata. Se ela não existe, procura uma cujo nome normalizado
+    (`title_key`) seja o mesmo: o título pode ter sido limpo/renomeado no banco
+    ("Beginning After The End (em" → "Beginning After The End") sem a pasta ter
+    acompanhado. Só aceita se houver UMA candidata — nunca chuta.
+    """
+    exata = _manhwa_download_dir(title)
+    if os.path.isdir(exata):
+        return exata
+    chave = title_key(os.path.basename(exata))
+    try:
+        nomes = os.listdir(DOWNLOAD_DIR)
+    except OSError:
+        return None
+    candidatas = [
+        os.path.join(DOWNLOAD_DIR, n) for n in nomes
+        if title_key(n) == chave and os.path.isdir(os.path.join(DOWNLOAD_DIR, n))
+    ]
+    return candidatas[0] if len(candidatas) == 1 else None
+
+
+def _pasta_do_manhwa(title: str) -> str:
+    """Pasta pra LER os .cbz (a existente, se houver; senão a canônica)."""
+    return _pasta_existente(title) or _manhwa_download_dir(title)
+
+
+def _curar_pasta_download(title: str) -> None:
+    """Antes do download-all: se a pasta existente tem outro nome (título mudou
+    direto no banco), renomeia pra canônica. Senão o scraper baixaria tudo de novo
+    numa pasta nova vazia. Falha de SO só loga — o download segue na canônica."""
+    canonica = _manhwa_download_dir(title)
+    existente = _pasta_existente(title)
+    if not existente or existente == canonica:
+        return
+    try:
+        os.rename(existente, canonica)
+        print(f"   📁 Pasta acompanhou o título: {os.path.basename(existente)} -> {os.path.basename(canonica)}")
+    except OSError as exc:
+        print(f"   ⚠️  Não deu pra renomear {existente} -> {canonica}: {exc}")
+
+
+def _renomear_pasta_download(titulo_antigo: str, titulo_novo: str):
+    """Renomeia a pasta dos .cbz quando o título muda. Retorna `(antiga, nova)` se
+    renomeou, `None` se não havia o que fazer (sem pasta, ou mesmo nome de pasta).
+
+    Pasta destino já existente ou falha do SO (arquivo aberto) → HTTP 409, e o
+    título não muda: melhor recusar do que separar o manhwa dos capítulos.
+    """
+    antiga = _pasta_existente(titulo_antigo)
+    nova = _manhwa_download_dir(titulo_novo)
+    if not antiga or antiga == nova:
+        return None
+    # No Windows "Eleceed" e "eleceed" são a MESMA pasta: aí é só trocar a caixa.
+    mesma_pasta = os.path.normcase(antiga) == os.path.normcase(nova)
+    if not mesma_pasta and os.path.exists(nova):
+        raise HTTPException(
+            status_code=409,
+            detail=f"Já existe a pasta '{os.path.basename(nova)}' em {DOWNLOAD_DIR}. "
+                   f"Junte/apague uma das pastas antes de renomear.",
+        )
+    try:
+        os.rename(antiga, nova)
+    except OSError as exc:
+        raise HTTPException(
+            status_code=409,
+            detail=f"Não deu pra renomear a pasta dos capítulos ({exc}). "
+                   f"Tem algum capítulo aberto/baixando? Tente de novo depois.",
+        )
+    print(f"📁 Pasta renomeada: {antiga} -> {nova}")
+    return antiga, nova
 
 
 def _cbz_path(title: str, filename: str) -> str:
@@ -360,7 +446,7 @@ def _cbz_path(title: str, filename: str) -> str:
         or not filename.lower().endswith(".cbz")
     ):
         raise nao_encontrado
-    base = os.path.realpath(_manhwa_download_dir(title))
+    base = os.path.realpath(_pasta_do_manhwa(title))
     caminho = os.path.realpath(os.path.join(base, filename))
     if os.path.dirname(caminho) != base:
         raise nao_encontrado
@@ -468,7 +554,7 @@ async def list_manhwa_files(manhwa_id: int, db: AsyncSession = Depends(get_db)):
     if not manhwa:
         raise HTTPException(status_code=404, detail="Manhwa não encontrado")
 
-    download_dir = _manhwa_download_dir(manhwa.title)
+    download_dir = await asyncio.to_thread(_pasta_do_manhwa, manhwa.title)
 
     # Diretório inexistente já cai em [] dentro do scan — sem checagem extra
     # aqui, a resposta tem sempre o mesmo formato (inclusive `current_chapter`).
@@ -609,7 +695,7 @@ async def _mark_previous_chapters_read(db: AsyncSession, manhwa: ManhwaModel, cu
     if current_chapter <= 1:
         return 0
 
-    arquivos = await _list_cbz_files_async(_manhwa_download_dir(manhwa.title))
+    arquivos = await _list_cbz_files_async(await asyncio.to_thread(_pasta_do_manhwa, manhwa.title))
     if not arquivos:
         return 0
 
@@ -978,6 +1064,7 @@ async def download_all_manhwas(db: AsyncSession = Depends(get_db)):
                 print(f"📦 [{processed_count}/{len(manhwas_to_download)}] Processando: {manhwa.title}")
                 print(f"   Link: {manhwa.notes}")
                 try:
+                    await asyncio.to_thread(_curar_pasta_download, manhwa.title)
                     dl_result = await scraper.download_cbz_from_topic(manhwa.notes, manhwa.title)
                     dl_result["manhwa_title"] = manhwa.title
                     
@@ -1506,7 +1593,7 @@ async def _ler_existentes(session) -> tuple:
         if title:
             titulos.add(title_key(title))
         if notes and notes.strip():
-            links.add(notes.strip())
+            links.add(link_key(notes))
     return titulos, links
 
 
@@ -1561,7 +1648,7 @@ async def _persist_telegram_import(manhwa_data_list: list, auto_status: str) -> 
 
                     raw_title = str(m_data.get('raw_title') or m_data['title'])
                     clean_title = normalize_title(raw_title) or str(m_data['title']).strip()
-                    link = (m_data.get('notes') or '').strip()
+                    link = link_key(m_data.get('notes'))
 
                     if title_key(clean_title) in existentes or (link and link in links_existentes):
                         skipped += 1

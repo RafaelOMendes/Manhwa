@@ -53,7 +53,7 @@ SCRAPED = [
     {"title": "outro existente", "raw_title": "outro existente", "notes": "https://t.me/c/1/5"},
     # Legenda de um já cadastrado foi editada (o caso do "#Comic"/"(Cancelado)"):
     # título diferente, mesmo link do tópico → pula.
-    {"title": "Nome Editado", "raw_title": "Nome Editado (Cancelado)", "notes": "https://t.me/c/1/9"},
+    {"title": "Nome Editado", "raw_title": "Nome Editado (Cancelado)", "notes": "http://t.me/c/1/9/"},
     # Lixo na legenda sai do título.
     {"title": "Novo Tres", "raw_title": "IA - Novo Tres (em andamento)🔞", "notes": "https://t.me/c/1/6"},
 ]
@@ -153,7 +153,7 @@ async def testar_import_normal():
     banco = await ler_banco()
 
     check(fake.recebeu_existentes == {"ja existe", "outro existente"}, "scraper recebeu os títulos existentes")
-    check(fake.recebeu_links == {"https://t.me/c/1/9"}, "scraper recebeu os links existentes")
+    check(fake.recebeu_links == {"t.me/c/1/9"}, "scraper recebeu os links existentes")
     check(resp["success"] is True, "resposta de sucesso")
     check(resp["imported"] == 3, f"3 importados (veio {resp['imported']})")
     check(resp["skipped"] == 4, f"4 ignorados (veio {resp['skipped']})")

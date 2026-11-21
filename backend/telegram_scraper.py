@@ -4,7 +4,7 @@ import re
 import html
 import time
 from telethon import TelegramClient
-from title_utils import normalize_title, pick_title_line, title_key
+from title_utils import normalize_title, pick_title_line, title_key, link_key
 from telethon.tl.types import MessageService, MessageActionTopicCreate, Message, DocumentAttributeFilename
 from telethon.tl.functions.channels import GetForumTopicsByIDRequest
 from telethon.errors import (
@@ -504,7 +504,7 @@ class TelegramManhwaScraper:
                 # capítulos — o canal edita legendas (status novo, hashtag), e só o
                 # título não basta pra reconhecer o mesmo manhwa.
                 already_title = bool(existing_titles) and title_key(msg_title) in existing_titles
-                already_link = bool(existing_links) and bool(chapter_link) and chapter_link in existing_links
+                already_link = bool(existing_links) and bool(chapter_link) and link_key(chapter_link) in existing_links
                 if already_title or already_link:
                     manhwas_encontrados.append({
                         "title": msg_title,
