@@ -213,6 +213,40 @@ class TelegramManhwaScraper:
             
         return None, None
 
+    async def topic_overview(self, topic_link: str, sample: int = 5) -> dict:
+        """Resumo SÓ DE LEITURA de um tópico de capítulos, pra comparar fontes:
+        quantos .cbz, tamanho total, datas do primeiro/último e os nomes/tamanhos
+        dos primeiros e últimos arquivos. Não baixa nada."""
+        chat_id_or_username, topic_id = self._parse_telegram_link(topic_link)
+        if not chat_id_or_username or not topic_id:
+            raise ValueError(f"Link de tópico inválido: {topic_link!r}")
+        await self._wait_flood_gate()
+        chat = await self._resolve_entity(chat_id_or_username)
+        arquivos = []
+        async for msg in self.client.iter_messages(chat, reply_to=topic_id, reverse=True):
+            if not msg.document:
+                continue
+            nome = next((a.file_name for a in msg.document.attributes
+                         if isinstance(a, DocumentAttributeFilename)), None)
+            if not nome or not nome.lower().endswith('.cbz'):
+                continue
+            arquivos.append({
+                "name": nome,
+                "size_mb": round((msg.document.size or 0) / (1024 * 1024), 1),
+                "date": msg.date.isoformat() if msg.date else None,
+                "msg_id": msg.id,
+            })
+        return {
+            "link": topic_link,
+            "cbz_count": len(arquivos),
+            "total_mb": round(sum(a["size_mb"] for a in arquivos), 1),
+            "first_date": arquivos[0]["date"] if arquivos else None,
+            "last_date": arquivos[-1]["date"] if arquivos else None,
+            "first": arquivos[:sample],
+            "last": arquivos[-sample:] if len(arquivos) > sample else [],
+            "names": [a["name"] for a in arquivos],
+        }
+
     async def _get_topic_stats(self, topic_link: str) -> dict:
         """
         Entra em um tópico do Telegram e retorna:

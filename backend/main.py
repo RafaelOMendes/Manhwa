@@ -1928,6 +1928,18 @@ async def import_from_telegram(request: TelegramImportRequest):
         )
 
 
+@app.get("/api/telegram/topic-info")
+async def telegram_topic_info(link: str, sample: int = 5):
+    """Resumo só de leitura de um tópico de capítulos (contagem, datas, nomes e
+    tamanhos dos .cbz). Serve pra comparar duas fontes do mesmo manhwa antes de
+    trocar o `notes` — não baixa nem grava nada."""
+    try:
+        scraper = await get_telegram_scraper()
+        return await scraper.topic_overview(link, sample=sample)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
 @app.get("/api/telegram/test")
 def test_telegram_config():
     """Testa se as configurações do Telegram estão corretas"""
