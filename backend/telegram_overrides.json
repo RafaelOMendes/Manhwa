@@ -1,0 +1,25 @@
+{
+  "_leia": "Correções por id do post do tópico índice (t.me/c/2296450302/9). 'titles' troca o nome que vem da legenda; 'ignore' nunca importa o post (repostagem). Usado por POST /api/telegram/import — ver title_utils.load_overrides.",
+  "titles": {
+    "317714": "Monarca Mágico - The Sorcerer Lord",
+    "319177": "Como Viver no Nível Máximo - The Max Level Heroine",
+    "321453": "Eu Sou Uma Vilã, Mas Não Vou Viver Como Uma - I'm a Villainess, but I Won't Live Like One",
+    "321900": "Ensinar Jovens Nobres Não é Fácil - Teaching Young Nobles Isn't Easy",
+    "330055": "Eu Me Confessei Para O Chefe - I Confessed To The Boss",
+    "333505": "A Empregada Mais Forte do Culto do Demônio Celestial - The Heavenly Demon Cult's Strongest Maid",
+    "336728": "Eu Não Era a Cinderela - Cinderella Wasn't Me",
+    "337503": "Eu Só Preciso De Um Filho Do Duque - I Only Need the Duke's Child",
+    "340993": "O Desejo Sem Esperança Da Bruxa - A Witch's Hopeless Wish",
+    "347840": "Eu Sou a Ex-namorada De Um Soldado - I'm the Soldier's Ex-Girlfriend",
+    "364600": "O Juiz Lee Han Young - Judge Lee Han Young",
+    "365001": "A Noiva Sagrada Foi Vendida Para o Príncipe Inimigo - The Saint Bride Sold for 10 Billion to the Enemy Prince",
+    "374139": "A Voz que Mudou Minha Vida - Life Changer Voice Phishing",
+    "381058": "Deslogar da Conta É Muito Difícil - Logging Out Is Too Hard"
+  },
+  "ignore": {
+    "328861": "repostagem de I'm the Queen in This Life (banco 2231)",
+    "381380": "repostagem de Roxana / The Way to Protect the Female Lead's Older Brother (banco 2523)",
+    "364091": "repostagem de The Night at the Crossroads (post 352875)",
+    "394417": "repostagem de An Equation with No Wrong Answers (post 364084)"
+  }
+}

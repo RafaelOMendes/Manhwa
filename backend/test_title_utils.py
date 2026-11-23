@@ -42,6 +42,15 @@ NORMALIZE = [
     ("Os Segredos do Pomar - The Orchard's Secrets (em andamento)+18", "Os Segredos do Pomar - The Orchard's Secrets"),
     ("Complexo de amigos de infância - Childhood Friend Complex (em andamento)🔞",
      "Complexo de amigos de infância - Childhood Friend Complex"),
+    # erro de digitação no status e formatação do Telegram
+    ("Vou Apenas Viver Como Uma Vilã - The Villainess is Retiring (Haito)", "Vou Apenas Viver Como Uma Vilã - The Villainess is Retiring"),
+    ("Ten Ways to Get Dumped by a Tyrant - **Dez Maneiras de Ser Dispensado por um Tirano** (Finalizado)",
+     "Ten Ways to Get Dumped by a Tyrant - Dez Maneiras de Ser Dispensado por um Tirano"),
+    ("IA - Hardcore Leveling Warrior - Guerreiro do Nível Máximo - **Parte 1** (Finalizado)",
+     "Hardcore Leveling Warrior - Guerreiro do Nível Máximo - Parte 1"),
+    ("IA -Será Que Já Posso Chorar? - May I Cry Now? (em andamento)", "Será Que Já Posso Chorar? - May I Cry Now?"),
+    ("Solo Leveling: Ragnarok - A História do Filho do Menino Sung(em andamento)",
+     "Solo Leveling: Ragnarok - A História do Filho do Menino Sung"),
     # prefixos
     ("IA - O Amor Despedaça Zumbis - Love Tears Apart Zombies", "O Amor Despedaça Zumbis - Love Tears Apart Zombies"),
     ("N°580 Crisálida - Chrysalis", "Crisálida - Chrysalis"),

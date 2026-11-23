@@ -16,7 +16,7 @@ DEFAULT_MIN_MESSAGE_ID = 1741
 # Palavras de status que aparecem coladas no título.
 _STATUS = (
     r"(?:em\s*[.,]?\s*andamento|andamento|finalizad[oa]|complet[oa]|conclu[ií]d[oa]|"
-    r"em\s+hiato|hiato|pausad[oa]|cancelad[oa]|dropped|incomplet[oa])"
+    r"em\s+hiato|hiato|haito|pausad[oa]|cancelad[oa]|dropped|incomplet[oa])"
 )
 # Grupo de status entre parênteses/colchetes, com combinações ("finalizado/cancelado")
 # e sujeira ("( em andamento)", "(,em andamento)", "(em.andamento)"). Pode estar sem
@@ -47,6 +47,7 @@ _CHAR_FIX = {
     " ": " ", " ": " ", " ": " ", "​": "", "﻿": "",
     "꞉": ":",  # "꞉" (modifier colon) → ":"
     "‐": "-", "‑": "-",  # hífens Unicode → "-"
+    "•": " ",  # "•" de lista copiado junto ("- • Mr. Kim ...")
 }
 
 
@@ -82,6 +83,8 @@ def normalize_title(raw: str) -> str:
     """Nome limpo do manhwa (sem status, tags, índice, link nem espaço sobrando)."""
     s = _fix_chars(raw or "")
     s = _URL.sub(" ", s)
+    # Formatação do Telegram copiada junto: **negrito**, __itálico__, `código`.
+    s = re.sub(r"\*\*|__|`", "", s)
     s = re.sub(r"\s+", " ", s).strip()
 
     # Prefixos: "# Nome", "IA - Nome", "N°580 Nome"
@@ -128,3 +131,43 @@ def link_key(link: str) -> str:
 def title_key(title: str) -> str:
     """Chave de comparação (dedup): normalizado + minúsculo."""
     return normalize_title(title).casefold()
+
+
+# ---------------------------------------------------------------------------
+# Correções por post (telegram_overrides.json)
+#
+# O que está errado NA LEGENDA do canal (erro de digitação, nome trocado,
+# repostagem do mesmo manhwa) voltaria a cada sincronização. O arquivo guarda,
+# por id do post do índice:
+#   "titles": {"<post_id>": "Nome certo"}   → usado no lugar do nome da legenda
+#   "ignore": {"<post_id>": "motivo"}       → o post nunca é importado
+# ---------------------------------------------------------------------------
+import json as _json
+import os as _os
+
+OVERRIDES_PATH = _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), "telegram_overrides.json")
+
+
+def load_overrides(path: str = None) -> dict:
+    """`{"titles": {int: str}, "ignore": {int: str}}` — vazio se o arquivo não existe."""
+    try:
+        with open(path or OVERRIDES_PATH, encoding="utf-8") as f:
+            data = _json.load(f)
+    except FileNotFoundError:
+        data = {}
+    return {
+        "titles": {int(k): v for k, v in (data.get("titles") or {}).items()},
+        "ignore": {int(k): v for k, v in (data.get("ignore") or {}).items()},
+    }
+
+
+def title_parts_keys(title: str) -> set:
+    """Chaves de cada parte do nome ("PT - EN" → {pt, en}), pra achar repostagem
+    com o nome escrito de outro jeito. Partes curtas demais não contam."""
+    import re as _re
+    keys = set()
+    for parte in _re.split(r"\s+-\s+", normalize_title(title)):
+        k = _re.sub(r"[^\w]", "", parte.casefold())
+        if len(k) >= 8:
+            keys.add(k)
+    return keys

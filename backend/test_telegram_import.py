@@ -164,7 +164,8 @@ async def testar_import_normal():
 
     check(fake.recebeu_existentes == {"ja existe", "outro existente", "nome certo"}, "scraper recebeu os títulos existentes")
     check(fake.recebeu_links == {"t.me/c/1/9", "t.me/c/1/50"}, "scraper recebeu os links existentes")
-    check(fake.recebeu_posts == {500}, "scraper recebeu os ids de post (das capas)")
+    check(fake.recebeu_posts == {500} | set(main.load_overrides()["ignore"]),
+          "scraper recebeu os ids de post (das capas) + os ignorados")
     check(fake.kwargs.get("min_id") == 1741 and fake.kwargs.get("dry_run") is False,
           f"padrão: a partir da msg 1741, sem simulação (veio {fake.kwargs})")
     check(resp["success"] is True, "resposta de sucesso")
@@ -232,13 +233,31 @@ async def testar_simulacao():
     check(antes == depois, "nada foi gravado")
     nomes = [m["title"] for m in resp["would_import"]]
     check(nomes == ["Novo Um", "Novo Dois", "Novo Tres"], f"lista o que entraria (veio {nomes})")
-    check(resp["skipped"] == {"post": 1, "link": 1, "titulo": 2, "repetido_no_topico": 1}, f"motivos (veio {resp['skipped']})")
+    check(resp["skipped"] == {"post": 1, "link": 1, "titulo": 2, "repetido_no_topico": 1, "ignorado": 0}, f"motivos (veio {resp['skipped']})")
+
+
+async def testar_correcoes_por_post():
+    print("\n" + "=" * 60)
+    print("PARTE 5 — correções por post (telegram_overrides.json)")
+    await preparar_banco()
+    main.async_session_maker = database.async_session_maker
+    overrides = {"titles": {600: "Nome Certo Do Post"}, "ignore": {601: "repostagem"}}
+    lote = [
+        {"title": "Nome Errrado", "raw_title": "Nome Errrado (em andamento)", "notes": "https://t.me/c/1/60", "post_id": 600},
+        {"title": "Repostado", "raw_title": "Repostado", "notes": "https://t.me/c/1/61", "post_id": 601},
+    ]
+    imported, skipped = await main._persist_telegram_import(lote, "plan_to_read", overrides)
+    banco = await ler_banco()
+    check(imported == 1 and skipped == 1, f"1 importado, 1 ignorado (veio {imported}/{skipped})")
+    check("Nome Certo Do Post" in banco and "Nome Errrado" not in banco, "usa o nome corrigido do post")
+    check("Repostado" not in banco, "post ignorado não entra")
 
 
 async def main_async():
     try:
         await testar_import_normal()
         await testar_simulacao()
+        await testar_correcoes_por_post()
         await testar_conexao_morta()
         await testar_erro_de_gravacao()
     finally:
