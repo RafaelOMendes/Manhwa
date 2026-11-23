@@ -161,6 +161,52 @@ def load_overrides(path: str = None) -> dict:
     }
 
 
+import threading as _threading
+
+_overrides_lock = _threading.Lock()
+
+
+def _alterar_ignore(mudar, path: str = None):
+    """Lê o arquivo cru, aplica `mudar(ignore_dict)` e grava de volta (atômico:
+    arquivo temporário + `os.replace`). Preserva `_leia`, `titles` e a ordem das
+    chaves. Retorna o que `mudar` retornar."""
+    path = path or OVERRIDES_PATH
+    with _overrides_lock:
+        try:
+            with open(path, encoding="utf-8") as f:
+                data = _json.load(f)
+        except FileNotFoundError:
+            data = {}
+        ignore = data.setdefault("ignore", {})
+        resultado = mudar(ignore)
+        tmp = path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            _json.dump(data, f, ensure_ascii=False, indent=2)
+            f.write("\n")
+        _os.replace(tmp, path)
+        return resultado
+
+
+def add_ignore(post_id: int, motivo: str, path: str = None) -> bool:
+    """Põe o post em "ignore" (o import nunca mais traz ele). True se entrou
+    agora, False se já estava lá (o motivo antigo é mantido)."""
+    chave = str(int(post_id))
+
+    def mudar(ignore):
+        if chave in ignore:
+            return False
+        ignore[chave] = motivo
+        return True
+
+    return _alterar_ignore(mudar, path)
+
+
+def remove_ignore(post_id: int, path: str = None) -> bool:
+    """Tira o post de "ignore" (volta a ser importado). True se estava lá."""
+    chave = str(int(post_id))
+    return _alterar_ignore(lambda ignore: ignore.pop(chave, None) is not None, path)
+
+
 def title_parts_keys(title: str) -> set:
     """Chaves de cada parte do nome ("PT - EN" → {pt, en}), pra achar repostagem
     com o nome escrito de outro jeito. Partes curtas demais não contam."""

@@ -326,6 +326,20 @@ A lista principal da home (todos os filtros, **exceto `top30`**, que continua po
 - **Regra:** `last_read_at` decrescente → nunca lidos no fim → desempate por `id` decrescente. O backend já devolve nessa ordem; o `frontend/app/page.tsx` reaplica o sort explicitamente.
 - **Mobile (`src/app/index.tsx`):** `recencyOf = max(lastReadMap local, last_read_at)`. O `lastReadMap` (AsyncStorage, `markManhwaRead` em `cache.ts`) mantém a ordenação instantânea/offline; `m.updated_at` **não** entra mais na ordenação.
 
+### 2b. Painel de controle (Next.js, só web)
+- **Diretório:** `/painel` — app separado do `frontend/`, porta **3001** (`iniciaPainel.bat`). Detalhes em `painel/README.md`.
+- **Gestão do acervo mora aqui:** importar do Telegram (com simulação), `review-all`, `download-all`, fonte de cada
+  manhwa (`notes`, com prévia via `/api/telegram/topic-info`), adicionar, renomear, apagar e a lista de ignorados.
+  O `frontend/` ficou só com leitura, status e o botão **Sincronizar** (+ link **Painel**). O mobile não mudou.
+- **Apagar ignora o post no import (`DELETE /api/manhwas/{id}`).** Se a capa tem o id do post do índice
+  (`post_id_from_cover`), o post entra no `ignore` do `backend/telegram_overrides.json` antes do delete (e sai de
+  novo se o commit falhar) — senão o próximo `/api/telegram/import` traria o manhwa de volta. Vale para qualquer
+  client (site, app, painel). `?ignorar_no_import=false` apaga sem ignorar. Escrita do arquivo:
+  `title_utils.add_ignore` / `remove_ignore` (lock + arquivo temporário + `os.replace`, preserva `_leia`/`titles`).
+  Rotas: `GET /api/telegram/ignorados`, `DELETE /api/telegram/ignorados/{post_id}`.
+  Teste: `backend/test_delete_ignora_import.py` (SQLite e overrides temporários).
+- ⚠️ O servidor agora **escreve** no `telegram_overrides.json`, que é versionado: comite o arquivo junto.
+
 ### 3. Mobile (Expo / React Native)
 - **Diretório:** `/mobile`
 - **Descrição:** Aplicativo mobile cross-platform construído com **Expo SDK 54**, **React Native** e **NativeWind**. Consome a mesma API do backend via Tailscale.

@@ -28,7 +28,7 @@ from chapter_progress_dedup import remover_duplicatas_progress
 from cbz_pages import listar_paginas, dimensoes_paginas
 from title_utils import (
     normalize_title, derive_andamento, title_key, link_key, post_id_from_cover, DEFAULT_MIN_MESSAGE_ID,
-    load_overrides, title_parts_keys,
+    load_overrides, title_parts_keys, add_ignore, remove_ignore,
 )
 
 logger = logging.getLogger(__name__)
@@ -339,17 +339,32 @@ async def update_manhwa(manhwa_id: int, manhwa: ManhwaUpdate, db: AsyncSession =
     return db_manhwa.to_dict()
 
 @app.delete("/api/manhwas/{manhwa_id}", status_code=204)
-async def delete_manhwa(manhwa_id: int, db: AsyncSession = Depends(get_db)):
-    """Deleta um manhwa"""
+async def delete_manhwa(manhwa_id: int, ignorar_no_import: bool = True, db: AsyncSession = Depends(get_db)):
+    """Deleta um manhwa.
+
+    Se ele veio do índice do Telegram (id do post no nome da capa), o post vai
+    pro "ignore" do telegram_overrides.json — senão o próximo import traria o
+    manhwa de volta. `?ignorar_no_import=false` apaga e deixa reimportar."""
     result = await db.execute(select(ManhwaModel).where(ManhwaModel.id == manhwa_id))
     manhwa = result.scalar_one_or_none()
-    
+
     if not manhwa:
         raise HTTPException(status_code=404, detail="Manhwa não encontrado")
-    
-    await db.delete(manhwa)
-    await db.commit()
-    
+
+    post_id = post_id_from_cover(manhwa.cover_url) if ignorar_no_import else None
+    ignorado_agora = False
+    if post_id is not None:
+        motivo = f"apagado: {manhwa.title} (banco {manhwa.id}, {datetime.now().strftime('%Y-%m-%d')})"
+        ignorado_agora = await asyncio.to_thread(add_ignore, post_id, motivo)
+
+    try:
+        await db.delete(manhwa)
+        await db.commit()
+    except Exception:
+        if ignorado_agora:  # banco não mudou → o post volta a ser importável
+            await asyncio.to_thread(remove_ignore, post_id)
+        raise
+
     return None
 
 def _manhwa_download_dir(title: str) -> str:
@@ -1938,6 +1953,22 @@ async def telegram_topic_info(link: str, sample: int = 5):
         return await scraper.topic_overview(link, sample=sample)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
+
+
+@app.get("/api/telegram/ignorados")
+def listar_ignorados():
+    """Posts do índice que o import pula (`ignore` do telegram_overrides.json):
+    repostagens e manhwas apagados. Usado pelo painel de controle."""
+    ignore = load_overrides()["ignore"]
+    return [{"post_id": pid, "motivo": motivo} for pid, motivo in sorted(ignore.items(), reverse=True)]
+
+
+@app.delete("/api/telegram/ignorados/{post_id}")
+async def restaurar_ignorado(post_id: int):
+    """Tira o post do `ignore`: o próximo import volta a trazer o manhwa."""
+    if not await asyncio.to_thread(remove_ignore, post_id):
+        raise HTTPException(status_code=404, detail="Post não está na lista de ignorados")
+    return {"success": True, "post_id": post_id}
 
 
 @app.get("/api/telegram/test")

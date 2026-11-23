@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useRef, useEffect } from 'react'
-import { Star, Trash2, ExternalLink, Heart, FileText, X, FolderOpen, CheckCircle2 } from 'lucide-react'
+import { Star, ExternalLink, Heart, FileText, X, FolderOpen, CheckCircle2 } from 'lucide-react'
 import { Manhwa } from '@/types/manhwa'
 import CbzReader from './CbzReader'
 import { API_BASE, authHeaders } from '@/lib/api'
@@ -20,7 +20,6 @@ interface ManhwaCardProps {
 }
 
 export default function ManhwaCard({ manhwa, onUpdate }: ManhwaCardProps) {
-    const [isDeleting, setIsDeleting] = useState(false)
     const [isTogglingDownload, setIsTogglingDownload] = useState(false)
     const [showFiles, setShowFiles] = useState(false)
     const [files, setFiles] = useState<CbzFile[]>([])
@@ -78,23 +77,6 @@ export default function ManhwaCard({ manhwa, onUpdate }: ManhwaCardProps) {
         // Senão, abre o link normalmente
         if (hasLink) {
             window.open(manhwa.notes!, '_blank', 'noopener,noreferrer')
-        }
-    }
-
-    const deleteManhwa = async (e: React.MouseEvent) => {
-        e.stopPropagation()
-        if (!confirm(`Tem certeza que deseja excluir "${manhwa.title}"?`)) return
-
-        setIsDeleting(true)
-        try {
-            await fetch(`${API_BASE}/api/manhwas/${manhwa.id}`, {
-                method: 'DELETE',
-                headers: authHeaders(),
-            })
-            onUpdate()
-        } catch (error) {
-            console.error('Erro ao deletar manhwa:', error)
-            setIsDeleting(false)
         }
     }
 
@@ -189,13 +171,6 @@ export default function ManhwaCard({ manhwa, onUpdate }: ManhwaCardProps) {
                 <div className="p-3 sm:p-4">
                     <div className="flex items-start justify-between mb-2 gap-2">
                         <h3 className="text-base sm:text-lg font-bold flex-1 line-clamp-2">{manhwa.title}</h3>
-                        <button
-                            onClick={deleteManhwa}
-                            disabled={isDeleting}
-                            className="text-red-500 hover:text-red-400 transition flex-shrink-0"
-                        >
-                            <Trash2 size={16} className="sm:w-[18px] sm:h-[18px]" />
-                        </button>
                     </div>
 
                     <div className="flex items-center justify-between mb-3 gap-2">

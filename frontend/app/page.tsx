@@ -1,11 +1,10 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { BookOpen, Plus, Download, Loader2, CheckCircle, XCircle } from 'lucide-react'
+import { BookOpen, Download, Loader2, CheckCircle, XCircle, LayoutDashboard } from 'lucide-react'
 import ManhwaCard from '@/components/ManhwaCard'
-import AddManhwaModal from '@/components/AddManhwaModal'
 import { Manhwa } from '@/types/manhwa'
-import { API_BASE, authHeaders } from '@/lib/api'
+import { API_BASE, PAINEL_URL, authHeaders } from '@/lib/api'
 
 export default function Home() {
     const [manhwas, setManhwas] = useState<Manhwa[]>([])
@@ -14,7 +13,6 @@ export default function Home() {
     const [showOnlyDownloaded, setShowOnlyDownloaded] = useState(false)
     const [showOnlyUnreadTop30, setShowOnlyUnreadTop30] = useState(false)
     const [showOnlyMoreThan80Chapters, setShowOnlyMoreThan80Chapters] = useState(false)
-    const [isModalOpen, setIsModalOpen] = useState(false)
     const [isSyncing, setIsSyncing] = useState(false)
     const [syncResult, setSyncResult] = useState<{ success: boolean; message: string } | null>(null)
 
@@ -127,13 +125,14 @@ export default function Home() {
                                 )}
                                 <span>{isSyncing ? 'Sincronizando...' : 'Sincronizar'}</span>
                             </button>
-                            <button
-                                onClick={() => setIsModalOpen(true)}
-                                className="flex items-center gap-2 bg-primary-500 hover:bg-primary-600 px-3 sm:px-4 py-2 rounded-lg transition text-sm sm:text-base flex-1 sm:flex-none justify-center"
+                            {/* Adicionar/editar/apagar ficam no painel de controle (pasta painel/). */}
+                            <a
+                                href={PAINEL_URL}
+                                className="flex items-center gap-2 bg-background-darker hover:bg-gray-800 border border-gray-800 px-3 sm:px-4 py-2 rounded-lg transition text-sm sm:text-base flex-1 sm:flex-none justify-center"
                             >
-                                <Plus size={18} className="sm:w-5 sm:h-5" />
-                                <span className="sm:inline">Adicionar</span>
-                            </button>
+                                <LayoutDashboard size={18} className="sm:w-5 sm:h-5" />
+                                <span>Painel</span>
+                            </a>
                         </div>
                     </div>
 
@@ -243,7 +242,7 @@ export default function Home() {
                     <div className="text-center py-12 sm:py-16">
                         <BookOpen size={48} className="mx-auto mb-4 text-gray-600 sm:w-16 sm:h-16" />
                         <p className="text-lg sm:text-xl text-gray-400 px-4">
-                            Nenhum manhwa encontrado. Adicione seu primeiro manhwa!
+                            Nenhum manhwa encontrado. Cadastre pelo painel de controle.
                         </p>
                     </div>
                 ) : (
@@ -254,13 +253,6 @@ export default function Home() {
                     </div>
                 )}
             </div>
-
-            {isModalOpen && (
-                <AddManhwaModal
-                    onClose={() => setIsModalOpen(false)}
-                    onAdd={fetchManhwas}
-                />
-            )}
         </main>
     )
 }

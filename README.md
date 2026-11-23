@@ -9,6 +9,7 @@ Aplicativo completo para gerenciar manhwas: acompanhar leitura, avaliar, importa
 | Backend | FastAPI (Python, async) + SQLAlchemy async + PostgreSQL + Telethon |
 | Frontend | Next.js 14 (App Router) + TypeScript + Tailwind CSS |
 | Mobile | Expo SDK 54 + React Native + NativeWind + expo-router |
+| Painel | Next.js 14 (porta 3001) — sincronização e gestão do acervo |
 
 ## Funcionalidades
 
@@ -25,8 +26,9 @@ Cada parte tem seu próprio README com instruções detalhadas:
 - **[backend/README.md](backend/README.md)** — API FastAPI + PostgreSQL
 - **[frontend/README.md](frontend/README.md)** — Web em Next.js
 - **[mobile/README.md](mobile/README.md)** — App Expo
+- **[painel/README.md](painel/README.md)** — Painel de controle (sincronizar, fontes, renomear/apagar)
 
-Atalhos na raiz: `iniciaBack.bat` e `iniciaFront.bat`.
+Atalhos na raiz: `iniciaBack.bat`, `iniciaFront.bat` e `iniciaPainel.bat`.
 
 ## Estrutura do Projeto
 
@@ -35,10 +37,12 @@ Manhwa/
 ├── backend/     # FastAPI + PostgreSQL + Telethon — ver backend/README.md
 ├── frontend/    # Next.js 14 (web) — ver frontend/README.md
 ├── mobile/      # Expo SDK 54 (React Native) — ver mobile/README.md
+├── painel/      # Painel de controle web (Next.js, :3001) — ver painel/README.md
 ├── automation/  # Automação Trello ↔ Claude Code (uso local, ver AGENT_INSTRUCTIONS.md)
 ├── AGENT_INSTRUCTIONS.md  # Guia de arquitetura para agentes de IA
 ├── iniciaBack.bat
-└── iniciaFront.bat
+├── iniciaFront.bat
+└── iniciaPainel.bat
 ```
 
 ## API (resumo)
