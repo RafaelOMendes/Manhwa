@@ -51,7 +51,7 @@ export default function Painel() {
 
     return (
         <main className="min-h-screen">
-            <div className="max-w-5xl mx-auto px-4 py-5 space-y-5">
+            <div className="max-w-7xl mx-auto px-4 py-5 space-y-5">
                 <header className="flex flex-wrap items-center justify-between gap-3">
                     <div className="flex items-center gap-2">
                         <LayoutDashboard className="text-primary-500" />

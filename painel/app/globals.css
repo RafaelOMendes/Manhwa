@@ -31,3 +31,11 @@ body {
 .card {
     @apply bg-background-dark border border-gray-800 rounded-xl p-4;
 }
+
+.no-scrollbar {
+    scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+    display: none;
+}

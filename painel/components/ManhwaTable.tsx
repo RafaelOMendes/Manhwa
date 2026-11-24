@@ -13,7 +13,7 @@ const FILTROS: { id: Filtro; label: string }[] = [
     { id: 'todos', label: 'Todos' },
     { id: 'sem_fonte', label: 'Sem fonte' },
     { id: 'download', label: 'Baixando' },
-    { id: 'manual', label: 'Adicionados à mão' },
+    { id: 'manual', label: 'À mão' },
 ]
 
 const PAGINA = 60
@@ -66,18 +66,21 @@ export default function ManhwaTable({ manhwas, loading, onChanged }: { manhwas: 
 
     return (
         <div className="space-y-3">
-            <div className="flex flex-col sm:flex-row sm:items-start gap-2">
-                <input className="input sm:max-w-sm" placeholder="Buscar por nome, id, post ou link…" value={busca}
+            {/* Celular: busca + adicionar numa linha, filtros numa linha rolável embaixo. lg+: tudo numa linha só. */}
+            <div className="flex flex-wrap lg:flex-nowrap items-center gap-2">
+                <input className="input flex-1 min-w-0 lg:max-w-xs order-1" placeholder="Buscar nome, id, post ou link…" value={busca}
                     onChange={e => { setBusca(e.target.value); setLimite(PAGINA) }} />
-                <div className="flex flex-wrap gap-2 flex-1">
+                <div className="order-3 lg:order-2 w-full lg:w-auto lg:flex-1 flex gap-1 sm:gap-1.5 overflow-x-auto no-scrollbar">
                     {FILTROS.map(f => (
                         <button key={f.id} onClick={() => { setFiltro(f.id); setLimite(PAGINA) }}
-                            className={`btn ${filtro === f.id ? 'bg-primary-500 text-white' : 'bg-background-dark border border-gray-800 hover:bg-gray-800 text-gray-300'}`}>
+                            className={`btn shrink-0 whitespace-nowrap !gap-1 !px-2 sm:!px-2.5 !py-1.5 !text-xs sm:!text-sm ${filtro === f.id ? 'bg-primary-500 text-white' : 'bg-background-dark border border-gray-800 hover:bg-gray-800 text-gray-300'}`}>
                             {f.label} <span className="text-xs opacity-70 tabular-nums">{contagem[f.id]}</span>
                         </button>
                     ))}
                 </div>
-                <button className="btn-primary" onClick={() => setEditando(null)}><Plus size={16} /> Adicionar</button>
+                <button className="btn-primary shrink-0 order-2 lg:order-3" title="Adicionar" onClick={() => setEditando(null)}>
+                    <Plus size={16} /> <span className="hidden sm:inline">Adicionar</span>
+                </button>
             </div>
 
             {loading && manhwas.length === 0 ? (
@@ -85,60 +88,66 @@ export default function ManhwaTable({ manhwas, loading, onChanged }: { manhwas: 
             ) : lista.length === 0 ? (
                 <p className="text-gray-400 text-sm py-8 text-center">Nenhum manhwa nesse filtro.</p>
             ) : (
-                <div className="space-y-2">
-                    {lista.slice(0, limite).map(m => {
-                        const capa = coverSrc(m.cover_url)
-                        const post = postIdFromCover(m.cover_url)
-                        const temFonte = isTelegramLink(m.notes)
-                        return (
-                            <div key={m.id} className="card !p-3 flex flex-col sm:flex-row gap-2 sm:gap-3 sm:items-center">
-                                <div className="flex gap-3 items-center min-w-0 flex-1">
-                                {capa
-                                    ? <img src={capa} alt="" loading="lazy" className="w-11 h-16 object-cover rounded shrink-0 bg-background-darker" />
-                                    : <div className="w-11 h-16 rounded bg-background-darker shrink-0" />}
-                                <div className="min-w-0 flex-1 space-y-1">
-                                    <div className="flex items-baseline gap-2 flex-wrap">
-                                        <span className="font-medium break-words">{m.title}</span>
-                                        <span className="text-[11px] text-gray-500 font-mono">#{m.id}{post !== null ? ` · post ${post}` : ' · manual'}</span>
-                                    </div>
-                                    <div className="text-xs">
+                <>
+                    <p className="text-xs text-gray-500">{lista.length} manhwa{lista.length > 1 ? 's' : ''}</p>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-2 sm:gap-3">
+                        {lista.slice(0, limite).map(m => {
+                            const capa = coverSrc(m.cover_url)
+                            const post = postIdFromCover(m.cover_url)
+                            const temFonte = isTelegramLink(m.notes)
+                            return (
+                                <div key={m.id} className="bg-background-dark border border-gray-800 hover:border-gray-600 transition rounded-lg overflow-hidden flex flex-col">
+                                    <button className="relative aspect-[3/4] bg-background-darker block" title="Editar" onClick={() => setEditando(m)}>
+                                        {capa && <img src={capa} alt="" loading="lazy" className="absolute inset-0 w-full h-full object-cover" />}
+                                        <span className="absolute top-1.5 left-1.5 text-[10px] bg-black/70 rounded px-1.5 py-0.5 tabular-nums">
+                                            {m.total_chapters ? `${m.total_chapters} caps` : '— caps'}
+                                        </span>
+                                        {!temFonte && (
+                                            <span className="absolute top-1.5 right-1.5 text-[10px] bg-amber-500/90 text-black font-medium rounded px-1.5 py-0.5">Sem fonte</span>
+                                        )}
+                                        {m.medium_reaction ? (
+                                            <span className="absolute bottom-1.5 right-1.5 text-[10px] bg-black/70 text-rose-300 rounded px-1.5 py-0.5">♥ {m.medium_reaction}</span>
+                                        ) : null}
+                                    </button>
+                                    <div className="p-2 flex-1 flex flex-col gap-1 min-w-0">
+                                        <p className="text-xs sm:text-sm font-medium leading-tight line-clamp-2" title={m.title}>{m.title}</p>
+                                        <p className="text-[10px] text-gray-500 font-mono truncate">
+                                            #{m.id} · {post !== null ? `post ${post}` : 'manual'} · {m.andamento === 'finalizado' ? 'fim' : 'andamento'}
+                                        </p>
                                         {temFonte ? (
-                                            <a href={m.notes!} target="_blank" rel="noreferrer" className="text-blue-400 hover:underline inline-flex items-center gap-1 break-all">
-                                                {m.notes} <ExternalLink size={11} className="shrink-0" />
+                                            <a href={m.notes!} target="_blank" rel="noreferrer" title={m.notes!}
+                                                className="text-[10px] text-blue-400 hover:underline flex items-center gap-1 min-w-0">
+                                                <span className="truncate">{m.notes!.replace(/^https?:\/\/(www\.)?/, '')}</span>
+                                                <ExternalLink size={10} className="shrink-0" />
                                             </a>
                                         ) : (
-                                            <span className="text-amber-400">Sem fonte do Telegram{m.notes ? ` (${m.notes})` : ''}</span>
+                                            <span className="text-[10px] text-amber-400/80 truncate" title={m.notes ?? ''}>{m.notes || 'sem link'}</span>
                                         )}
-                                    </div>
-                                    <div className="text-[11px] text-gray-400 flex flex-wrap gap-x-3">
-                                        <span>{STATUS_LABEL[m.status] ?? m.status}</span>
-                                        <span>{m.andamento === 'finalizado' ? 'Finalizado' : 'Em andamento'}</span>
-                                        <span>{m.total_chapters ? `${m.total_chapters} caps` : 'caps —'}</span>
-                                        {m.medium_reaction ? <span>♥ {m.medium_reaction}</span> : null}
-                                    </div>
-                                </div>
-                                </div>
-                                <div className="flex items-center justify-end gap-1 shrink-0 border-t border-gray-800 pt-1 sm:border-0 sm:pt-0">
-                                    {temFonte && (
-                                        <button title="Baixar capítulos no sync" onClick={() => toggleDownload(m)} disabled={toggling === m.id}
-                                            className="px-2 py-2 disabled:opacity-50">
-                                            <div className={`relative w-9 h-5 rounded-full transition-colors ${m.download ? 'bg-blue-600' : 'bg-gray-700'}`}>
-                                                <div className={`absolute top-0.5 w-4 h-4 rounded-full bg-white transition-transform ${m.download ? 'translate-x-[18px]' : 'translate-x-0.5'}`} />
+                                        <div className="mt-auto pt-1 flex items-center justify-between">
+                                            {temFonte ? (
+                                                <button title={m.download ? 'Baixando no sync (clique para parar)' : 'Não baixa no sync (clique para ligar)'}
+                                                    onClick={() => toggleDownload(m)} disabled={toggling === m.id} className="py-1 disabled:opacity-50">
+                                                    <div className={`relative w-8 h-[18px] rounded-full transition-colors ${m.download ? 'bg-blue-600' : 'bg-gray-700'}`}>
+                                                        <div className={`absolute top-0.5 w-3.5 h-3.5 rounded-full bg-white transition-transform ${m.download ? 'translate-x-[16px]' : 'translate-x-0.5'}`} />
+                                                    </div>
+                                                </button>
+                                            ) : <span />}
+                                            <div className="flex items-center">
+                                                <button title="Editar" className="p-1.5 text-gray-300 hover:text-white" onClick={() => setEditando(m)}><Pencil size={14} /></button>
+                                                <button title="Apagar" className="p-1.5 text-red-500 hover:text-red-400" onClick={() => setApagando(m)}><Trash2 size={14} /></button>
                                             </div>
-                                        </button>
-                                    )}
-                                    <button title="Editar" className="p-2 text-gray-300 hover:text-white" onClick={() => setEditando(m)}><Pencil size={16} /></button>
-                                    <button title="Apagar" className="p-2 text-red-500 hover:text-red-400" onClick={() => setApagando(m)}><Trash2 size={16} /></button>
+                                        </div>
+                                    </div>
                                 </div>
-                            </div>
-                        )
-                    })}
+                            )
+                        })}
+                    </div>
                     {lista.length > limite && (
                         <button className="btn-ghost w-full" onClick={() => setLimite(l => l + PAGINA)}>
                             Mostrar mais ({lista.length - limite} restantes)
                         </button>
                     )}
-                </div>
+                </>
             )}
 
             {editando !== undefined && (
