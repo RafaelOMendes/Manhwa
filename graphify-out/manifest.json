@@ -198,9 +198,9 @@
     "semantic_hash": ""
   },
   "mobile/src/components/ManhwaCard.tsx": {
-    "mtime": 1794307194.9430873,
-    "seen": 1794307489.4055943,
-    "ast_hash": "b6d0e32e13fee796bdaffb6b8d5d3625",
+    "mtime": 1795483670.9067593,
+    "seen": 1795483882.6661417,
+    "ast_hash": "e878c14a71aad007954e55cfc357766a",
     "semantic_hash": ""
   },
   "mobile/src/components/ReaderHost.tsx": {
@@ -270,9 +270,9 @@
     "semantic_hash": ""
   },
   "mobile/src/lib/version.ts": {
-    "mtime": 1794357350.265023,
-    "seen": 1794357375.0142424,
-    "ast_hash": "1ac22c5aba76517a8e40c59c36a67c20",
+    "mtime": 1795483670.907759,
+    "seen": 1795483882.6671422,
+    "ast_hash": "d54c3514eaf297446a39a9c0121c052c",
     "semantic_hash": ""
   },
   "mobile/src/nativewind-env.d.ts": {
@@ -306,9 +306,9 @@
     "semantic_hash": "817fe671013b35ae0bc9301dfe449a87"
   },
   "AGENT_INSTRUCTIONS.md": {
-    "mtime": 1795481002.5667114,
-    "seen": 1795481009.907686,
-    "ast_hash": "008c54281da642c828a650b801245561",
+    "mtime": 1795483875.8515396,
+    "seen": 1795483882.6671422,
+    "ast_hash": "a89868d21092a0e8e99db8cfb05457d2",
     "semantic_hash": ""
   },
   "CLAUDE.md": {
@@ -342,9 +342,9 @@
     "semantic_hash": ""
   },
   "mobile/CHANGELOG.md": {
-    "mtime": 1794357349.3194356,
-    "seen": 1794357375.0142424,
-    "ast_hash": "3af08f3965099076fe5ac8a2f5fc2fdf",
+    "mtime": 1795483670.905759,
+    "seen": 1795483882.6671422,
+    "ast_hash": "1a5133328e0cad7aabff5c47f51c56fb",
     "semantic_hash": ""
   },
   "mobile/CLAUDE.md": {

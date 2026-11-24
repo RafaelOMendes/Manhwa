@@ -17,6 +17,15 @@ import {
 } from '../lib/cache';
 import { drainQueue } from '../lib/sync-queue';
 
+// Rótulo de andamento. `hiato`/`cancelado` vêm da verificação de fontes do painel
+// (backend/saude.py); valor desconhecido cai em "Em Curso".
+const ANDAMENTO_BADGE: Record<string, { texto: string; cor: string; texto_cor: string }> = {
+    andamento: { texto: 'Em Curso', cor: 'bg-teal-600/80', texto_cor: 'text-white' },
+    hiato: { texto: 'Hiato', cor: 'bg-amber-500/90', texto_cor: 'text-black' },
+    finalizado: { texto: 'Finalizado', cor: 'bg-purple-600/80', texto_cor: 'text-white' },
+    cancelado: { texto: 'Cancelado', cor: 'bg-gray-600/80', texto_cor: 'text-white' },
+}
+
 interface CbzFile {
     name: string;
     size_mb: number;
@@ -376,8 +385,10 @@ function ManhwaCard({ manhwa, onUpdate }: ManhwaCardProps) {
                         <View className="flex-row items-center gap-1 flex-wrap flex-1">
                             {getStatusBadge()}
                             {manhwa.andamento && (
-                                <View className={`px-1.5 py-0.5 rounded-full ${manhwa.andamento === 'finalizado' ? 'bg-purple-600/80' : 'bg-teal-600/80'}`}>
-                                    <Text className="text-[9px] text-white font-medium">{manhwa.andamento === 'finalizado' ? 'Finalizado' : 'Em Curso'}</Text>
+                                <View className={`px-1.5 py-0.5 rounded-full ${(ANDAMENTO_BADGE[manhwa.andamento] ?? ANDAMENTO_BADGE.andamento).cor}`}>
+                                    <Text className={`text-[9px] font-medium ${(ANDAMENTO_BADGE[manhwa.andamento] ?? ANDAMENTO_BADGE.andamento).texto_cor}`}>
+                                        {(ANDAMENTO_BADGE[manhwa.andamento] ?? ANDAMENTO_BADGE.andamento).texto}
+                                    </Text>
                                 </View>
                             )}
                         </View>

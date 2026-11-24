@@ -364,7 +364,7 @@ A lista principal da home (todos os filtros, **exceto `top30`**, que continua po
   - `PUT /api/manhwas/{id}` com `notes` diferente apaga a saúde (a próxima verificação checa o link novo); o `DELETE` também.
   - **Fonte nova** (não Telegram): ver o docstring de `fontes.py` — classe com `aceita`/`checar` registrada em
     `criar_fontes`. Download de capítulos continua só Telegram.
-  - Rótulos `hiato`/`cancelado`: web (`ManhwaCard`) e painel mostram; **o app mobile ainda mostra "Em Curso"** para eles.
+  - Rótulos `hiato`/`cancelado`: web, painel e app (mobile 1.6.2, `ANDAMENTO_BADGE` no `ManhwaCard`) mostram.
   - Teste: `backend/test_saude.py` (SQLite, Telegram e IA falsos).
 
 ### 3. Mobile (Expo / React Native)
