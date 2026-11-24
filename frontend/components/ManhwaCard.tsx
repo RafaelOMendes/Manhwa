@@ -14,6 +14,14 @@ interface CbzFile {
     read?: boolean
 }
 
+// Rótulo de andamento. `hiato`/`cancelado` vêm da verificação de fontes do painel.
+const ANDAMENTO_BADGE: Record<string, { texto: string; cor: string }> = {
+    andamento: { texto: 'Em Andamento', cor: 'bg-teal-600/80' },
+    hiato: { texto: 'Hiato', cor: 'bg-amber-500/90 text-black' },
+    finalizado: { texto: 'Finalizado', cor: 'bg-purple-600/80' },
+    cancelado: { texto: 'Cancelado', cor: 'bg-gray-600/80' },
+}
+
 interface ManhwaCardProps {
     manhwa: Manhwa
     onUpdate: () => void
@@ -177,11 +185,8 @@ export default function ManhwaCard({ manhwa, onUpdate }: ManhwaCardProps) {
                         <div className="flex items-center gap-1.5 flex-wrap">
                             {getStatusBadge()}
                             {manhwa.andamento && (
-                                <span className={`text-xs px-2 py-1 rounded-full ${manhwa.andamento === 'finalizado'
-                                    ? 'bg-purple-600/80'
-                                    : 'bg-teal-600/80'
-                                    }`}>
-                                    {manhwa.andamento === 'finalizado' ? 'Finalizado' : 'Em Andamento'}
+                                <span className={`text-xs px-2 py-1 rounded-full ${ANDAMENTO_BADGE[manhwa.andamento]?.cor ?? 'bg-teal-600/80'}`}>
+                                    {ANDAMENTO_BADGE[manhwa.andamento]?.texto ?? 'Em Andamento'}
                                 </span>
                             )}
                         </div>

@@ -1,7 +1,7 @@
 # Graph Report - Manhwa  (2026-11-23)
 
 ## Corpus Check
-- 126 files · ~110,293 words
+- 126 files · ~110,392 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 18 file(s) not represented in the graph (top: (none) 5, .bat 5, .gz 3)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `ee4e7658`
+- Built from commit: `5d9d3a63`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -399,7 +399,7 @@ _Questions this graph is uniquely positioned to answer:_
 - **Should `background-download.ts` be split into smaller, more focused modules?**
   _Cohesion score 0.1006006006006006 - nodes in this community are weakly interconnected._
 - **Why does `react-native` connect `downloads.tsx` to `downloads.tsx`, `background-download.ts`, `mobile/package.json`, `cache.ts`, `ref_react`, `index.tsx`, `src/components/CbzReader.tsx`, `dependencies`, `theme.ts`?**
-  _High betweenness centrality (0.012) - this node is a cross-community bridge._
+  _High betweenness centrality (0.010) - this node is a cross-community bridge._
 - **Are the 4 inferred relationships involving `handle_dev()` (e.g. with `TrelloClient` and `.comment_card()`) actually correct?**
   _`handle_dev()` has 4 INFERRED edges - model-reasoned connections that need verification._
 - **Should `Expo App Config (app.json)` be split into smaller, more focused modules?**

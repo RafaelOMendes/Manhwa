@@ -798,9 +798,9 @@
     "semantic_hash": ""
   },
   "painel/app/page.tsx": {
-    "mtime": 1795477987.2031553,
-    "seen": 1795478209.4961064,
-    "ast_hash": "3ccb7d4f83bb962f0cbe8d57d68ef0ba",
+    "mtime": 1795478461.2091215,
+    "seen": 1795478511.4072971,
+    "ast_hash": "a5c5234f17fbbc6d83a8af1175e7699c",
     "semantic_hash": ""
   },
   "painel/components/DeleteModal.tsx": {
@@ -822,9 +822,9 @@
     "semantic_hash": ""
   },
   "painel/components/ManhwaTable.tsx": {
-    "mtime": 1795478139.7828796,
-    "seen": 1795478209.4961064,
-    "ast_hash": "39db18215da32d0b6c4c8e5d7aaf79cb",
+    "mtime": 1795478495.092999,
+    "seen": 1795478511.4072971,
+    "ast_hash": "dbdd457fb698a2a91bc0da705550fc7c",
     "semantic_hash": ""
   },
   "painel/components/SyncPanel.tsx": {

@@ -247,6 +247,60 @@ class TelegramManhwaScraper:
             "names": [a["name"] for a in arquivos],
         }
 
+    async def _topico_apagado(self, chat, topic_id: int) -> bool:
+        """True se o fórum diz que o tópico não existe mais. Em dúvida (chat sem
+        fórum, erro na consulta), False — fica como "vazio"."""
+        try:
+            res = await self.client(GetForumTopicsByIDRequest(channel=chat, topics=[topic_id]))
+        except Exception:
+            return False
+        topicos = getattr(res, "topics", None) or []
+        return not topicos or all(type(t).__name__ == "ForumTopicDeleted" for t in topicos)
+
+    async def topic_health(self, topic_link: str, janela: int = 20) -> dict:
+        """Checagem BARATA (1 requisição) de um tópico de capítulos, pra saber se
+        ele ainda existe e quando foi o último capítulo postado.
+
+        Pega as `janela` mensagens mais recentes do tópico e usa a data da mais
+        nova que tem arquivo (o capítulo); se nenhuma tiver, a da mais nova.
+        Devolve `status`:
+        - `ok`: leu; `ultimo_post_at` é a data do último capítulo
+        - `vazio`: o tópico existe mas não tem mensagem nenhuma
+        - `morto`: erro definitivo (link inválido, tópico/canal apagado, sem acesso)
+        - `erro`: falha temporária (rede, flood wait, timeout) — não diz nada sobre o tópico
+
+        O `get_messages(reply_to=...)` do Telethon ignora `filter`, por isso a
+        janela em vez de pedir só documentos."""
+        chat_id_or_username, topic_id = self._parse_telegram_link(topic_link)
+        if not chat_id_or_username or not topic_id:
+            return {"status": "morto", "ultimo_post_at": None, "total": None,
+                    "error_type": ERROR_INVALID_LINK,
+                    "error_message": f"Link malformado: {topic_link!r}"}
+        try:
+            await self._wait_flood_gate()
+            chat = await self._resolve_entity(chat_id_or_username)
+            msgs = await self.client.get_messages(chat, reply_to=topic_id, limit=janela)
+            total = getattr(msgs, "total", None)
+            reais = [m for m in msgs if m and not isinstance(m, MessageService)]
+            if not reais:
+                # Tópico apagado costuma voltar vazio em vez de dar erro: pergunta
+                # se ele ainda existe (1 requisição a mais, só nesses casos).
+                if await self._topico_apagado(chat, topic_id):
+                    return {"status": "morto", "ultimo_post_at": None, "total": 0,
+                            "error_type": ERROR_ENTITY_NOT_FOUND, "error_message": "O tópico foi apagado."}
+                return {"status": "vazio", "ultimo_post_at": None, "total": total or 0,
+                        "error_type": EMPTY_TOPIC, "error_message": "O tópico não tem nenhuma mensagem."}
+            com_arquivo = [m for m in reais if getattr(m, "document", None)]
+            ultimo = max((com_arquivo or reais), key=lambda m: m.date)
+            return {"status": "ok", "ultimo_post_at": ultimo.date, "total": total,
+                    "error_type": None, "error_message": None}
+        except Exception as e:
+            error_type, error_message, retry_after = classify_telegram_error(e)
+            self._open_flood_gate_in(retry_after)
+            return {"status": "morto" if error_type in DEFINITIVE_ERROR_TYPES else "erro",
+                    "ultimo_post_at": None, "total": None, "retry_after": retry_after,
+                    "error_type": error_type, "error_message": error_message}
+
     async def _get_topic_stats(self, topic_link: str) -> dict:
         """
         Entra em um tópico do Telegram e retorna:

@@ -30,21 +30,21 @@
     "semantic_hash": "7ef9f5edc693e896e11c7238d0f973ce"
   },
   "backend/main.py": {
-    "mtime": 1795477787.3369455,
-    "seen": 1795478209.4961064,
-    "ast_hash": "f3456b0aa57f50784a69dc21cd17854d",
+    "mtime": 1795480931.1155288,
+    "seen": 1795481009.907686,
+    "ast_hash": "de743b952dfc8e7a11ea630c6d0cfbfe",
     "semantic_hash": ""
   },
   "backend/models.py": {
-    "mtime": 1776948428.397698,
-    "seen": 1793296517.7309318,
-    "ast_hash": "cdeb052ee6524fa62d15cd87bd7dfb9b",
-    "semantic_hash": "cdeb052ee6524fa62d15cd87bd7dfb9b"
+    "mtime": 1795480485.4634564,
+    "seen": 1795481009.907686,
+    "ast_hash": "e01b2a5c8e0ab4fa0c9fa54ffabe2cbf",
+    "semantic_hash": ""
   },
   "backend/telegram_scraper.py": {
-    "mtime": 1795439094.8949227,
-    "seen": 1795439164.1479723,
-    "ast_hash": "78af84e229e43917439a3177565bb320",
+    "mtime": 1795480922.938661,
+    "seen": 1795481009.907686,
+    "ast_hash": "ceaacf0469224e437065930f2ebd778f",
     "semantic_hash": ""
   },
   "frontend/.eslintrc.json": {
@@ -72,9 +72,9 @@
     "semantic_hash": ""
   },
   "frontend/components/ManhwaCard.tsx": {
-    "mtime": 1795478009.4786794,
-    "seen": 1795478209.4961064,
-    "ast_hash": "268a621ff657d1b96e794846bb35cb56",
+    "mtime": 1795480866.4558976,
+    "seen": 1795481009.907686,
+    "ast_hash": "dc90d21a9e42254f57bb077a50f93273",
     "semantic_hash": ""
   },
   "frontend/lib/api.ts": {
@@ -306,9 +306,9 @@
     "semantic_hash": "817fe671013b35ae0bc9301dfe449a87"
   },
   "AGENT_INSTRUCTIONS.md": {
-    "mtime": 1795478196.7937968,
-    "seen": 1795478209.4961064,
-    "ast_hash": "e63639e75de1089106a73ace2461f194",
+    "mtime": 1795481002.5667114,
+    "seen": 1795481009.907686,
+    "ast_hash": "008c54281da642c828a650b801245561",
     "semantic_hash": ""
   },
   "CLAUDE.md": {
@@ -798,9 +798,9 @@
     "semantic_hash": ""
   },
   "painel/app/page.tsx": {
-    "mtime": 1795478461.2091215,
-    "seen": 1795478511.4072971,
-    "ast_hash": "a5c5234f17fbbc6d83a8af1175e7699c",
+    "mtime": 1795480819.0328615,
+    "seen": 1795481009.907686,
+    "ast_hash": "d4ec16c32b20f88c6d58d9f44de0be1e",
     "semantic_hash": ""
   },
   "painel/components/DeleteModal.tsx": {
@@ -810,9 +810,9 @@
     "semantic_hash": ""
   },
   "painel/components/EditManhwaModal.tsx": {
-    "mtime": 1795477936.8830059,
-    "seen": 1795478209.4961064,
-    "ast_hash": "6d4356a3b0385a29fa05211e09ae579e",
+    "mtime": 1795480859.3030775,
+    "seen": 1795481009.907686,
+    "ast_hash": "701309a9f97f1b76f21a597e62ccc2f2",
     "semantic_hash": ""
   },
   "painel/components/IgnoredList.tsx": {
@@ -822,15 +822,15 @@
     "semantic_hash": ""
   },
   "painel/components/ManhwaTable.tsx": {
-    "mtime": 1795478495.092999,
-    "seen": 1795478511.4072971,
-    "ast_hash": "dbdd457fb698a2a91bc0da705550fc7c",
+    "mtime": 1795480838.0152204,
+    "seen": 1795481009.907686,
+    "ast_hash": "19fe639c8687a1144162d8d02ef9fdf6",
     "semantic_hash": ""
   },
   "painel/components/SyncPanel.tsx": {
-    "mtime": 1795477913.2497976,
-    "seen": 1795478209.4961064,
-    "ast_hash": "5dbc70344e8c88a0b8f09062cdd0f99c",
+    "mtime": 1795480809.7059596,
+    "seen": 1795481009.907686,
+    "ast_hash": "6f55e0ad1ab2a80a81f46b918c2fc1b8",
     "semantic_hash": ""
   },
   "painel/lib/api.ts": {
@@ -840,9 +840,9 @@
     "semantic_hash": ""
   },
   "painel/lib/types.ts": {
-    "mtime": 1795477862.4518251,
-    "seen": 1795478209.4961064,
-    "ast_hash": "dc07a7608898219227dac330cd530954",
+    "mtime": 1795480780.9389875,
+    "seen": 1795481009.907686,
+    "ast_hash": "6a1c216c2c632007abfaa6f473cbd632",
     "semantic_hash": ""
   },
   "painel/next-env.d.ts": {
@@ -882,9 +882,39 @@
     "semantic_hash": ""
   },
   "painel/README.md": {
-    "mtime": 1795478185.7875147,
-    "seen": 1795478209.4961064,
-    "ast_hash": "34aae073e6d27768894cbe4b381634fa",
+    "mtime": 1795481002.5677116,
+    "seen": 1795481009.907686,
+    "ast_hash": "1ad56bdb80883c26778022a7b41c6bd7",
+    "semantic_hash": ""
+  },
+  "backend/fontes.py": {
+    "mtime": 1795480500.783765,
+    "seen": 1795481009.907686,
+    "ast_hash": "4dd837d782ef26a46cab039f0876f8e4",
+    "semantic_hash": ""
+  },
+  "backend/ia_situacao.py": {
+    "mtime": 1795480524.86458,
+    "seen": 1795481009.907686,
+    "ast_hash": "18741881e1b95f5d006df9dfe3504c56",
+    "semantic_hash": ""
+  },
+  "backend/saude.py": {
+    "mtime": 1795480931.1155288,
+    "seen": 1795481009.907686,
+    "ast_hash": "ddef08eb9ad97e129fd3b5eb372b7598",
+    "semantic_hash": ""
+  },
+  "backend/test_saude.py": {
+    "mtime": 1795480931.1699648,
+    "seen": 1795481009.907686,
+    "ast_hash": "7fac135743b75657c32bbc7e97d075f7",
+    "semantic_hash": ""
+  },
+  "painel/components/SaudeSection.tsx": {
+    "mtime": 1795480800.5808318,
+    "seen": 1795481009.907686,
+    "ast_hash": "65a12e53dd0e9488675a137944080cdd",
     "semantic_hash": ""
   },
   "frontend/package-lock.json": {

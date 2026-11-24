@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Ban, LayoutDashboard, Library, RefreshCw } from 'lucide-react'
 import { api } from '@/lib/api'
-import { Manhwa } from '@/lib/types'
+import { Manhwa, Saude } from '@/lib/types'
 import SyncPanel from '@/components/SyncPanel'
 import ManhwaTable from '@/components/ManhwaTable'
 import IgnoredList from '@/components/IgnoredList'
@@ -22,11 +22,18 @@ export default function Painel() {
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState<string | null>(null)
     const [refreshKey, setRefreshKey] = useState(0)
+    const [saude, setSaude] = useState<Record<number, Saude>>({})
 
     const carregar = useCallback(async () => {
         setLoading(true)
         try {
-            setManhwas(await api<Manhwa[]>('/api/manhwas'))
+            const [lista, saudes] = await Promise.all([
+                api<Manhwa[]>('/api/manhwas'),
+                // Backend antigo (sem /api/saude) não derruba o painel: só fica sem atenção.
+                api<Saude[]>('/api/saude').catch(() => [] as Saude[]),
+            ])
+            setManhwas(lista)
+            setSaude(Object.fromEntries(saudes.map(s => [s.manhwa_id, s])))
             setError(null)
         } catch (e: any) {
             setError(e.message)
@@ -80,7 +87,7 @@ export default function Painel() {
 
                 {/* As abas ficam montadas: trocar de aba não perde um sync em andamento nem o resultado dele. */}
                 <div hidden={aba !== 'sync'}><SyncPanel onChanged={carregar} /></div>
-                <div hidden={aba !== 'manhwas'}><ManhwaTable manhwas={manhwas} loading={loading} onChanged={carregar} /></div>
+                <div hidden={aba !== 'manhwas'}><ManhwaTable manhwas={manhwas} saude={saude} loading={loading} onChanged={carregar} /></div>
                 <div hidden={aba !== 'ignorados'}><IgnoredList refreshKey={refreshKey} /></div>
             </div>
         </main>

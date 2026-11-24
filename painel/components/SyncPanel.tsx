@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { CheckCircle, Download, FlaskConical, Loader2, RefreshCw, Send, XCircle } from 'lucide-react'
 import { api, DEFAULT_INDEX_LINK } from '@/lib/api'
+import SaudeSection from './SaudeSection'
 
 type Job = 'simular' | 'importar' | 'review' | 'download'
 
@@ -137,6 +138,8 @@ export default function SyncPanel({ onChanged }: { onChanged: () => void }) {
                 {importRes && <ImportResult r={importRes} />}
             </section>
 
+            <SaudeSection onChanged={onChanged} />
+
             {/* ---------- Revisar ---------- */}
             <section className="card space-y-3">
                 <div>
@@ -179,7 +182,16 @@ export default function SyncPanel({ onChanged }: { onChanged: () => void }) {
 
 function ImportResult({ r }: { r: any }) {
     if (!r.success) return <Banner ok={false}>{r.message}</Banner>
-    if (!r._dry) return <Banner ok>{r.message}</Banner>
+    if (!r._dry) return (
+        <div className="space-y-3">
+            <Banner ok>{r.message}</Banner>
+            {r.relinked?.length > 0 && (
+                <List title="Tópico morto trocado pelo novo" items={r.relinked.map((x: any) => (
+                    <span key={x.id}>#{x.id} {x.title} <span className="text-gray-500 text-xs break-all">{x.de} → {x.para}</span></span>
+                ))} />
+            )}
+        </div>
+    )
     const pulados = Object.entries(r.skipped ?? {}).filter(([, n]) => (n as number) > 0)
     return (
         <div className="space-y-3">
@@ -195,6 +207,11 @@ function ImportResult({ r }: { r: any }) {
             {r.possible_duplicates?.length > 0 && (
                 <List title="Suspeita de repostagem (confira antes de importar)" tone="amber" items={r.possible_duplicates.map((s: any) => (
                     <span key={s.post_id}>post {s.post_id} “{s.title}” ≈ {s.banco_id ? `banco ${s.banco_id} “${s.banco_title}”` : `post ${s.outro_post_id} “${s.outro_title}”`}</span>
+                ))} />
+            )}
+            {r.would_relink?.length > 0 && (
+                <List title="Tópico morto trocado pelo novo (re-vincularia)" items={r.would_relink.map((x: any) => (
+                    <span key={x.id}>#{x.id} {x.title} <span className="text-gray-500 text-xs break-all">{x.de} → {x.para}</span></span>
                 ))} />
             )}
             {r.missing_from_topic?.length > 0 && (

@@ -22,7 +22,8 @@ from database import (
     is_transient_db_error,
     safe_rollback,
 )
-from models import Manhwa as ManhwaModel, ChapterProgress
+from models import Manhwa as ManhwaModel, ChapterProgress, ManhwaSaude
+import saude
 from error_logger import log_error
 from chapter_progress_dedup import remover_duplicatas_progress
 from cbz_pages import listar_paginas, dimensoes_paginas
@@ -319,6 +320,13 @@ async def update_manhwa(manhwa_id: int, manhwa: ManhwaUpdate, db: AsyncSession =
         _renomear_pasta_download, db_manhwa.title, manhwa.title
     )
 
+    # Fonte trocada: a saúde da fonte antiga (morto, parado, veredito da IA) não vale
+    # mais — some, e a próxima verificação checa o link novo.
+    if link_key(manhwa.notes) != link_key(db_manhwa.notes):
+        saude_antiga = await db.get(ManhwaSaude, manhwa_id)
+        if saude_antiga is not None:
+            await db.delete(saude_antiga)
+
     # Atualizar campos
     for key, value in manhwa.model_dump().items():
         # `total_chapters` é a contagem de .cbz do acervo (sync/review/files), não
@@ -358,6 +366,9 @@ async def delete_manhwa(manhwa_id: int, ignorar_no_import: bool = True, db: Asyn
         ignorado_agora = await asyncio.to_thread(add_ignore, post_id, motivo)
 
     try:
+        saude_row = await db.get(ManhwaSaude, manhwa_id)
+        if saude_row is not None:
+            await db.delete(saude_row)
         await db.delete(manhwa)
         await db.commit()
     except Exception:
@@ -1609,10 +1620,17 @@ async def _ler_existentes(session) -> tuple:
     (`notes`) identificam o manhwa de verdade: o canal edita legendas (põe
     "(Cancelado)", uma hashtag "#Comic" na 1ª linha...) e os nomes são corrigidos
     no banco — comparar só o título fazia o import criar uma cópia a cada edição.
+
+    Manhwa com tópico `morto` (verificação de fontes) fica DE FORA: assim o
+    scraper lê o post dele por inteiro e o persist pode re-vincular o manhwa ao
+    tópico novo (ver `_ler_mortos` / `_motivo_morto`).
     """
-    result = await session.execute(select(ManhwaModel.title, ManhwaModel.notes, ManhwaModel.cover_url))
+    mortos = set(await _ids_mortos(session))
+    result = await session.execute(select(ManhwaModel.id, ManhwaModel.title, ManhwaModel.notes, ManhwaModel.cover_url))
     titulos, links, posts = set(), set(), set()
-    for title, notes, cover_url in result.all():
+    for mid, title, notes, cover_url in result.all():
+        if mid in mortos:
+            continue
         if title:
             titulos.add(title_key(title))
         if notes and notes.strip():
@@ -1621,6 +1639,47 @@ async def _ler_existentes(session) -> tuple:
         if post_id is not None:
             posts.add(post_id)
     return titulos, links, posts
+
+
+async def _ids_mortos(session) -> list:
+    """Ids dos manhwas cujo tópico a verificação de fontes marcou como `morto` ou
+    `vazio` (tópico sem mensagem nenhuma — na prática, apagado)."""
+    res = await session.execute(select(ManhwaSaude.manhwa_id)
+                                .where(ManhwaSaude.fonte_status.in_(("morto", "vazio"))))
+    return [r[0] for r in res.all()]
+
+
+async def _ler_mortos(session) -> dict:
+    """`{id: {"title", "notes", "post_id", "title_key"}}` dos manhwas com tópico morto."""
+    ids = await _ids_mortos(session)
+    if not ids:
+        return {}
+    res = await session.execute(select(ManhwaModel.id, ManhwaModel.title, ManhwaModel.notes, ManhwaModel.cover_url)
+                                .where(ManhwaModel.id.in_(ids)))
+    return {mid: {"title": t, "notes": n, "post_id": post_id_from_cover(c), "title_key": title_key(t or "")}
+            for mid, t, n, c in res.all()}
+
+
+def _motivo_morto(m_data: dict, mortos: dict):
+    """`(id, troca)` se esse post do índice é um manhwa de tópico morto, senão `(None, False)`.
+
+    Casa pelo link (o mesmo tópico morto), pelo post ou pelo nome. `troca` é True
+    só quando o post aponta para um tópico DIFERENTE do morto (re-vincular); com o
+    mesmo link morto o item conta como "já existe" — os mortos ficam fora dos
+    conjuntos de `_ler_existentes`, então sem isso o import criaria uma cópia."""
+    if not mortos:
+        return None, False
+    link_novo = link_key(m_data.get('notes'))
+    raw_title = str(m_data.get('raw_title') or m_data.get('title') or '')
+    chave = title_key(normalize_title(raw_title) or str(m_data.get('title') or ''))
+    for mid, d in mortos.items():
+        mesmo_link = bool(link_novo) and link_key(d["notes"]) == link_novo
+        mesmo_post = m_data.get('post_id') is not None and m_data.get('post_id') == d["post_id"]
+        if not (mesmo_link or mesmo_post or chave == d["title_key"]):
+            continue
+        troca = bool(link_novo) and 't.me/' in link_novo and not mesmo_link
+        return mid, troca
+    return None, False
 
 
 def _motivo_existente(m_data: dict, titulos: set, links: set, posts: set):
@@ -1682,7 +1741,8 @@ async def _buscar_titulos_existentes() -> tuple:
     raise ultima_excecao
 
 
-async def _persist_telegram_import(manhwa_data_list: list, auto_status: str, overrides: dict = None) -> tuple:
+async def _persist_telegram_import(manhwa_data_list: list, auto_status: str, overrides: dict = None,
+                                   relatorio: dict = None) -> tuple:
     """Grava os manhwas encontrados pelo scraper numa sessão/conexão NOVA.
 
     Mesmo motivo de `_persist_sync_updates`: o scraping (capas + stats de cada
@@ -1692,15 +1752,21 @@ async def _persist_telegram_import(manhwa_data_list: list, auto_status: str, ove
     consulta, em vez de uma consulta por manhwa.
 
     Tudo numa transação: ou entram todos, ou nenhum. Retorna `(importados, ignorados)`.
+
+    Manhwa com tópico morto que reaparece no índice (mesmo post ou mesmo nome,
+    tópico novo) é RE-VINCULADO: `notes` (e a capa) passam para o post novo e a
+    saúde volta para "pendente". Os re-vinculados vão em `relatorio["revinculados"]`.
     """
     overrides = overrides or load_overrides()
     ultima_excecao = None
     for tentativa in (1, 2):
         imported = 0
         skipped = 0
+        revinculados = []
         async with async_session_maker() as write_session:
             try:
                 existentes, links_existentes, posts_existentes = await _ler_existentes(write_session)
+                mortos = await _ler_mortos(write_session)
 
                 print("\n📝 Processando manhwas encontrados:")
                 for i, m_data in enumerate(manhwa_data_list, 1):
@@ -1718,6 +1784,27 @@ async def _persist_telegram_import(manhwa_data_list: list, auto_status: str, ove
                         skipped += 1
                         motivo_ignorado = overrides["ignore"][m_data['post_id']]
                         print(f"   {i}. 🚫 {title_display} — ignorado ({motivo_ignorado})")
+                        continue
+                    morto_id, troca = _motivo_morto(m_data, mortos)
+                    if morto_id is not None and not troca:
+                        skipped += 1
+                        print(f"   {i}. ⏭️  {title_display} — já existe (tópico continua morto)")
+                        continue
+                    if morto_id is not None:
+                        antigo = mortos.pop(morto_id)
+                        valores = {"notes": m_data.get('notes')}
+                        if m_data.get('cover_url'):
+                            valores["cover_url"] = m_data['cover_url']
+                        await write_session.execute(
+                            update(ManhwaModel).where(ManhwaModel.id == morto_id).values(**valores))
+                        saude_row = await write_session.get(ManhwaSaude, morto_id)
+                        if saude_row is not None:
+                            await write_session.delete(saude_row)
+                        _marcar_como_existente(m_data, existentes, links_existentes, posts_existentes)
+                        revinculados.append({"id": morto_id, "title": antigo["title"],
+                                             "de": antigo["notes"], "para": m_data.get('notes')})
+                        skipped += 1
+                        print(f"   {i}. 🔗 {antigo['title']} — tópico morto trocado por {m_data.get('notes')}")
                         continue
                     if _motivo_existente(m_data, existentes, links_existentes, posts_existentes):
                         skipped += 1
@@ -1748,6 +1835,8 @@ async def _persist_telegram_import(manhwa_data_list: list, auto_status: str, ove
                 print("\n💾 Salvando no banco de dados...")
                 await write_session.commit()
                 print("   ✅ Banco atualizado.")
+                if relatorio is not None:
+                    relatorio["revinculados"] = revinculados
                 return imported, skipped
             except Exception as exc:
                 ultima_excecao = exc
@@ -1761,7 +1850,7 @@ async def _persist_telegram_import(manhwa_data_list: list, auto_status: str, ove
 
 
 def _resumo_simulacao(manhwa_data_list: list, titulos: set, links: set, posts: set,
-                      overrides: dict = None, banco: list = None) -> dict:
+                      overrides: dict = None, banco: list = None, mortos: dict = None) -> dict:
     """Resposta do `dry_run`: o que entraria e por que o resto foi pulado.
 
     Usa as mesmas regras de `_persist_telegram_import` — contra o banco e dentro
@@ -1770,10 +1859,21 @@ def _resumo_simulacao(manhwa_data_list: list, titulos: set, links: set, posts: s
     pulados = {"post": 0, "link": 0, "titulo": 0, "repetido_no_topico": 0, "ignorado": 0}
     titulos, links, posts = set(titulos), set(links), set(posts)
     do_banco = (set(titulos), set(links), set(posts))
-    novos = []
+    novos, revincularia = [], []
+    mortos = dict(mortos or {})
     for m in manhwa_data_list:
         if m.get('post_id') in overrides["ignore"]:
             pulados["ignorado"] += 1
+            continue
+        morto_id, troca = (None, False) if m.get('skipped_because_exists') else _motivo_morto(m, mortos)
+        if morto_id is not None and not troca:
+            pulados["morto_mesmo_link"] = pulados.get("morto_mesmo_link", 0) + 1
+            continue
+        if morto_id is not None:
+            antigo = mortos.pop(morto_id)
+            revincularia.append({"id": morto_id, "title": antigo["title"], "de": antigo["notes"],
+                                 "para": m.get('notes')})
+            _marcar_como_existente(m, titulos, links, posts)
             continue
         if m.get('skipped_because_exists'):
             pulados[m.get('skip_reason') or 'titulo'] += 1
@@ -1827,6 +1927,7 @@ def _resumo_simulacao(manhwa_data_list: list, titulos: set, links: set, posts: s
         "would_import": novos, "would_import_count": len(novos),
         "skipped": pulados, "total_found": len(manhwa_data_list),
         "possible_duplicates": suspeitas, "missing_from_topic": sumiram,
+        "would_relink": revincularia,
     }
 
 
@@ -1898,10 +1999,15 @@ async def import_from_telegram(request: TelegramImportRequest):
 
         if request.dry_run:
             banco = await _ler_banco_para_simulacao()
-            return _resumo_simulacao(manhwa_data_list, existing_titles, existing_links, existing_posts,
+            async with async_session_maker() as s:
+                mortos = await _ler_mortos(s)
+            return _resumo_simulacao(manhwa_data_list, existing_titles, existing_links, existing_posts, mortos=mortos,
                                      overrides=overrides, banco=banco)
 
-        imported, skipped = await _persist_telegram_import(manhwa_data_list, request.auto_status, overrides)
+        relatorio = {}
+        imported, skipped = await _persist_telegram_import(manhwa_data_list, request.auto_status, overrides,
+                                                           relatorio=relatorio)
+        revinculados = relatorio.get("revinculados", [])
 
         total_elapsed = time.time() - import_start
         print(f"\n{'=' * 60}")
@@ -1917,7 +2023,9 @@ async def import_from_telegram(request: TelegramImportRequest):
             "imported": imported,
             "skipped": skipped,
             "total_found": len(manhwa_data_list),
-            "message": f"Sincronização concluída! {imported} importados, {skipped} ignorados."
+            "relinked": revinculados,
+            "message": f"Sincronização concluída! {imported} importados, {skipped} ignorados"
+                       + (f", {len(revinculados)} com tópico novo (eram mortos)." if revinculados else ".")
         }
 
     except ImportError as e:
@@ -1969,6 +2077,64 @@ async def restaurar_ignorado(post_id: int):
     if not await asyncio.to_thread(remove_ignore, post_id):
         raise HTTPException(status_code=404, detail="Post não está na lista de ignorados")
     return {"success": True, "post_id": post_id}
+
+
+# ---------------------------------------------------------------------------
+# Saúde das fontes (ver saude.py): tópico morto, parado, hiato — para o painel
+# ---------------------------------------------------------------------------
+
+class SaudeVerificarRequest(BaseModel):
+    usar_ia: bool = True
+    ia_max: int = 30          # máximo de manhwas que a IA pesquisa nesta rodada
+    ids: Optional[List[int]] = None  # None = todos os manhwas
+
+
+@app.post("/api/saude/verificar", status_code=202)
+async def saude_verificar(req: SaudeVerificarRequest):
+    """Dispara a verificação de fontes em segundo plano. Acompanhe por GET /api/saude/status."""
+    ia_max = max(0, min(req.ia_max, 500))
+    if not saude.iniciar(async_session_maker, get_telegram_scraper, usar_ia=req.usar_ia, ia_max=ia_max, ids=req.ids):
+        return JSONResponse(status_code=409, content={"success": False, "message": "Já tem uma verificação rodando.",
+                                                      "estado": saude.ESTADO})
+    return {"success": True, "message": "Verificação iniciada.", "estado": saude.ESTADO}
+
+
+@app.get("/api/saude/status")
+def saude_status():
+    return saude.ESTADO
+
+
+@app.get("/api/saude")
+async def saude_listar(db: AsyncSession = Depends(get_db)):
+    """Saúde de cada manhwa + o motivo de atenção (None = tudo certo)."""
+    linhas = {r.manhwa_id: r.to_dict() for r in (await db.execute(select(ManhwaSaude))).scalars()}
+    res = await db.execute(select(ManhwaModel.id, ManhwaModel.andamento, ManhwaModel.notes))
+    saida = []
+    for mid, andamento, notes in res.all():
+        info = linhas.get(mid) or {"manhwa_id": mid, "fonte_status": None}
+        info["atencao"] = saude.motivo_atencao(linhas.get(mid), andamento, notes)
+        saida.append(info)
+    return saida
+
+
+@app.post("/api/saude/{manhwa_id}/ia")
+async def saude_ia_um(manhwa_id: int):
+    """Pesquisa na internet AGORA a situação de um manhwa (~30-90s) e aplica o rótulo."""
+    import ia_situacao
+    async with async_session_maker() as s:
+        m = await s.get(ManhwaModel, manhwa_id)
+        if m is None:
+            raise HTTPException(status_code=404, detail="Manhwa não encontrado")
+        row = await s.get(ManhwaSaude, manhwa_id)
+        titulo, andamento = m.title, m.andamento
+        ultimo = row.ultimo_post_at if row else None
+    try:
+        veredito = await asyncio.to_thread(ia_situacao.verificar, titulo, saude._utc(ultimo),
+                                           datetime.now(timezone.utc))
+    except RuntimeError as e:
+        return JSONResponse(status_code=502, content={"success": False, "message": str(e)})
+    novo = await saude.aplicar_veredito(async_session_maker, manhwa_id, titulo, andamento, veredito)
+    return {"success": True, "veredito": veredito, "rotulo_novo": novo}
 
 
 @app.get("/api/telegram/test")

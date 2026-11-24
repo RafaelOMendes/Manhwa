@@ -15,6 +15,9 @@ Ou `iniciaPainel.bat` na raiz. Abre em `http://localhost:3001`.
   - *Importar novos do Telegram* — `POST /api/telegram/import`. Tópico índice padrão
     `https://t.me/c/2296450302/9` (o último usado fica salvo no navegador). **Simular** manda `dry_run: true`:
     mostra o que entraria, os pulados por motivo, suspeitas de repostagem e posts que sumiram do índice, sem gravar.
+  - *Verificar fontes* — `POST /api/saude/verificar` em segundo plano (barra de progresso via `GET /api/saude/status`):
+    tópico morto/vazio/parado há mais de 14 dias vira **ponto de atenção**; nos parados, a IA (Claude Code com busca
+    na web) descobre se está em hiato, finalizado ou cancelado e troca o rótulo. "Máx. pesquisas por rodada" limita a IA.
   - *Revisar contagens* — `POST /api/manhwas/review-all` (`?limit=N` opcional). Lista os atualizados e os que
     falharam, com o `error_type` de cada um.
   - *Baixar capítulos* — `POST /api/manhwas/download-all`, o mesmo "Sincronizar" do site.
@@ -22,6 +25,9 @@ Ou `iniciaPainel.bat` na raiz. Abre em `http://localhost:3001`.
   editar, apagar e ligar/desligar o download. No editar, a **fonte** (link do tópico de capítulos, gravado em
   `notes`) tem **Verificar**, que chama `GET /api/telegram/topic-info` e mostra quantos `.cbz` o tópico tem e
   os primeiros/últimos arquivos antes de salvar.
+- **Atenção** (filtro na aba Manhwas) — cards com ⚠ e o motivo. No editar, o bloco *Saúde da fonte* mostra o último
+  capítulo, o veredito da IA (resumo + links) e **Pesquisar com IA agora** (`POST /api/saude/{id}/ia`, ~1 min).
+  Tópico morto sai da atenção sozinho quando o import acha um post novo do manhwa (re-vínculo).
 - **Ignorados** — `GET /api/telegram/ignorados`: posts do índice que o import pula (repostagens e manhwas
   apagados). **Restaurar** (`DELETE /api/telegram/ignorados/{post}`) faz o próximo import trazer o post de volta.
 

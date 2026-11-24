@@ -339,6 +339,33 @@ A lista principal da home (todos os filtros, **exceto `top30`**, que continua po
   Rotas: `GET /api/telegram/ignorados`, `DELETE /api/telegram/ignorados/{post_id}`.
   Teste: `backend/test_delete_ignora_import.py` (SQLite e overrides temporários).
 - ⚠️ O servidor agora **escreve** no `telegram_overrides.json`, que é versionado: comite o arquivo junto.
+- **🩺 Verificação de fontes (`backend/saude.py`, `fontes.py`, `ia_situacao.py`).** Tabela nova `manhwa_saude`
+  (uma linha por manhwa; tabela própria porque `create_all` não altera tabela existente). `POST /api/saude/verificar`
+  roda em **segundo plano** (`asyncio.create_task`; um job por vez, 409 se já tem um) e o painel acompanha por
+  `GET /api/saude/status`. Fases:
+  1. **Fonte**: `fontes.py` escolhe o tipo pelo link (`notes`); Telegram usa `scraper.topic_health()` — **1 requisição**
+     (`get_messages(reply_to=tópico, limit=20)`, data da mensagem mais nova com arquivo). Tópico sem mensagem pergunta ao
+     fórum se foi apagado (`_topico_apagado`). Status: `ok`, `parado` (> `SAUDE_DIAS_PARADO`=14 dias), `morto`
+     (erro definitivo / apagado), `vazio`, `sem_fonte`, `nao_suportada`. Erro temporário ganha 1 retry e **não** muda o
+     status anterior. Grava em lotes de 50 numa sessão nova (regra dos requests longos).
+  2. **Rótulo automático**: voltou a postar e o rótulo era `hiato` → `andamento`; veredito antigo da IA é apagado.
+  3. **IA** (`ia_situacao.verificar`): Claude Code CLI headless (`claude -p`, `--json-schema`, só WebSearch/WebFetch,
+     pasta temporária vazia, `--strict-mcp-config`, `--no-session-persistence`) — usa a assinatura, sem chave de API.
+     Só para `parado` com rótulo `andamento`/`hiato` e veredito ausente ou com mais de `SAUDE_IA_VALIDADE_DIAS`=30 dias;
+     `ia_max` por rodada (padrão 30), quem leio/baixo primeiro, `SAUDE_IA_PARALELO`=2. Confiança média/alta troca o
+     rótulo (`andamento` do manhwa: andamento | hiato | finalizado | cancelado) via `UPDATE` só dessa coluna. ~30–90s
+     por manhwa. `POST /api/saude/{id}/ia` faz um só, na hora.
+  - **Atenção** = `saude.motivo_atencao()`, calculada na leitura (`GET /api/saude`), não gravada: sem fonte, morto,
+    vazio, parado sem veredito / com IA incerta / com IA dizendo que a obra segue saindo. Hiato confirmado sai da atenção.
+  - **Re-vínculo no import**: manhwa `morto`/`vazio` fica fora de `_ler_existentes` (o scraper relê o post inteiro). Se o
+    post (mesmo id ou mesmo nome) aponta para um tópico **diferente**, `_persist_telegram_import` troca `notes` (e capa)
+    e apaga a linha de saúde (volta a pendente); com o **mesmo** link morto conta como "já existe" (senão duplicaria).
+    Resposta do import: `relinked`; da simulação: `would_relink`.
+  - `PUT /api/manhwas/{id}` com `notes` diferente apaga a saúde (a próxima verificação checa o link novo); o `DELETE` também.
+  - **Fonte nova** (não Telegram): ver o docstring de `fontes.py` — classe com `aceita`/`checar` registrada em
+    `criar_fontes`. Download de capítulos continua só Telegram.
+  - Rótulos `hiato`/`cancelado`: web (`ManhwaCard`) e painel mostram; **o app mobile ainda mostra "Em Curso"** para eles.
+  - Teste: `backend/test_saude.py` (SQLite, Telegram e IA falsos).
 
 ### 3. Mobile (Expo / React Native)
 - **Diretório:** `/mobile`

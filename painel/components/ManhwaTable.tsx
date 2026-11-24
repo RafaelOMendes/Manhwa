@@ -1,16 +1,17 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { ExternalLink, Pencil, Plus, Trash2 } from 'lucide-react'
+import { AlertTriangle, ExternalLink, Pencil, Plus, Trash2 } from 'lucide-react'
 import { api, coverSrc, isTelegramLink, postIdFromCover } from '@/lib/api'
-import { Manhwa, STATUS_LABEL } from '@/lib/types'
+import { ANDAMENTO_LABEL, Manhwa, Saude } from '@/lib/types'
 import EditManhwaModal from './EditManhwaModal'
 import DeleteModal from './DeleteModal'
 
-type Filtro = 'todos' | 'sem_fonte' | 'download' | 'manual'
+type Filtro = 'todos' | 'atencao' | 'sem_fonte' | 'download' | 'manual'
 
 const FILTROS: { id: Filtro; label: string }[] = [
     { id: 'todos', label: 'Todos' },
+    { id: 'atencao', label: 'Atenção' },
     { id: 'sem_fonte', label: 'Sem fonte' },
     { id: 'download', label: 'Baixando' },
     { id: 'manual', label: 'À mão' },
@@ -22,7 +23,21 @@ function semAcento(s: string) {
     return s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 }
 
-export default function ManhwaTable({ manhwas, loading, onChanged }: { manhwas: Manhwa[]; loading: boolean; onChanged: () => void }) {
+const ROTULO_COR: Record<string, string> = {
+    andamento: 'bg-teal-600/90',
+    hiato: 'bg-amber-500/90 text-black',
+    finalizado: 'bg-purple-600/90',
+    cancelado: 'bg-gray-600/90',
+}
+
+interface Props {
+    manhwas: Manhwa[]
+    saude: Record<number, Saude>
+    loading: boolean
+    onChanged: () => void
+}
+
+export default function ManhwaTable({ manhwas, saude, loading, onChanged }: Props) {
     const [busca, setBusca] = useState('')
     const [filtro, setFiltro] = useState<Filtro>('todos')
     const [limite, setLimite] = useState(PAGINA)
@@ -32,15 +47,17 @@ export default function ManhwaTable({ manhwas, loading, onChanged }: { manhwas: 
 
     const contagem = useMemo(() => ({
         todos: manhwas.length,
+        atencao: manhwas.filter(m => saude[m.id]?.atencao).length,
         sem_fonte: manhwas.filter(m => !isTelegramLink(m.notes)).length,
         download: manhwas.filter(m => m.download).length,
         manual: manhwas.filter(m => postIdFromCover(m.cover_url) === null).length,
-    }), [manhwas])
+    }), [manhwas, saude])
 
     const lista = useMemo(() => {
         const q = semAcento(busca.trim())
         return manhwas
             .filter(m => {
+                if (filtro === 'atencao' && !saude[m.id]?.atencao) return false
                 if (filtro === 'sem_fonte' && isTelegramLink(m.notes)) return false
                 if (filtro === 'download' && !m.download) return false
                 if (filtro === 'manual' && postIdFromCover(m.cover_url) !== null) return false
@@ -49,7 +66,7 @@ export default function ManhwaTable({ manhwas, loading, onChanged }: { manhwas: 
                     || String(postIdFromCover(m.cover_url) ?? '') === q
             })
             .sort((a, b) => a.title.localeCompare(b.title, 'pt-BR'))
-    }, [manhwas, busca, filtro])
+    }, [manhwas, saude, busca, filtro])
 
     const toggleDownload = async (m: Manhwa) => {
         setToggling(m.id)
@@ -95,6 +112,8 @@ export default function ManhwaTable({ manhwas, loading, onChanged }: { manhwas: 
                             const capa = coverSrc(m.cover_url)
                             const post = postIdFromCover(m.cover_url)
                             const temFonte = isTelegramLink(m.notes)
+                            const atencao = saude[m.id]?.atencao
+                            const rotulo = m.andamento || 'andamento'
                             return (
                                 <div key={m.id} className="bg-background-dark border border-gray-800 hover:border-gray-600 transition rounded-lg overflow-hidden flex flex-col">
                                     <button className="relative aspect-[3/4] bg-background-darker block" title="Editar" onClick={() => setEditando(m)}>
@@ -102,9 +121,16 @@ export default function ManhwaTable({ manhwas, loading, onChanged }: { manhwas: 
                                         <span className="absolute top-1.5 left-1.5 text-[10px] bg-black/70 rounded px-1.5 py-0.5 tabular-nums">
                                             {m.total_chapters ? `${m.total_chapters} caps` : '— caps'}
                                         </span>
-                                        {!temFonte && (
+                                        {atencao ? (
+                                            <span title={atencao} className="absolute top-1.5 right-1.5 bg-amber-500 text-black rounded-full p-1 shadow">
+                                                <AlertTriangle size={12} />
+                                            </span>
+                                        ) : !temFonte && (
                                             <span className="absolute top-1.5 right-1.5 text-[10px] bg-amber-500/90 text-black font-medium rounded px-1.5 py-0.5">Sem fonte</span>
                                         )}
+                                        <span className={`absolute bottom-1.5 left-1.5 text-[10px] rounded px-1.5 py-0.5 ${ROTULO_COR[rotulo] ?? 'bg-gray-600/90'}`}>
+                                            {ANDAMENTO_LABEL[rotulo] ?? rotulo}
+                                        </span>
                                         {m.medium_reaction ? (
                                             <span className="absolute bottom-1.5 right-1.5 text-[10px] bg-black/70 text-rose-300 rounded px-1.5 py-0.5">♥ {m.medium_reaction}</span>
                                         ) : null}
@@ -112,8 +138,9 @@ export default function ManhwaTable({ manhwas, loading, onChanged }: { manhwas: 
                                     <div className="p-2 flex-1 flex flex-col gap-1 min-w-0">
                                         <p className="text-xs sm:text-sm font-medium leading-tight line-clamp-2" title={m.title}>{m.title}</p>
                                         <p className="text-[10px] text-gray-500 font-mono truncate">
-                                            #{m.id} · {post !== null ? `post ${post}` : 'manual'} · {m.andamento === 'finalizado' ? 'fim' : 'andamento'}
+                                            #{m.id} · {post !== null ? `post ${post}` : 'manual'}
                                         </p>
+                                        {atencao && <p className="text-[10px] text-amber-400 leading-tight line-clamp-2" title={atencao}>{atencao}</p>}
                                         {temFonte ? (
                                             <a href={m.notes!} target="_blank" rel="noreferrer" title={m.notes!}
                                                 className="text-[10px] text-blue-400 hover:underline flex items-center gap-1 min-w-0">
@@ -151,7 +178,7 @@ export default function ManhwaTable({ manhwas, loading, onChanged }: { manhwas: 
             )}
 
             {editando !== undefined && (
-                <EditManhwaModal manhwa={editando} onClose={() => setEditando(undefined)} onSaved={onChanged} />
+                <EditManhwaModal manhwa={editando} saude={editando ? saude[editando.id] : undefined} onClose={() => setEditando(undefined)} onSaved={onChanged} />
             )}
             {apagando && <DeleteModal manhwa={apagando} onClose={() => setApagando(null)} onDeleted={onChanged} />}
         </div>

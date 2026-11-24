@@ -1,13 +1,14 @@
 'use client'
 
 import { useState } from 'react'
-import { Loader2, Search, X } from 'lucide-react'
+import { AlertTriangle, Bot, Loader2, Search, X } from 'lucide-react'
 import { api, coverSrc, isTelegramLink } from '@/lib/api'
-import { Manhwa, Status, TopicInfo } from '@/lib/types'
+import { ANDAMENTO_LABEL, FONTE_STATUS_LABEL, Manhwa, Saude, Status, TopicInfo } from '@/lib/types'
 
 interface Props {
     /** null = adicionar um novo */
     manhwa: Manhwa | null
+    saude?: Saude
     onClose: () => void
     onSaved: () => void
 }
@@ -21,13 +22,37 @@ function data(iso: string | null) {
     return iso ? new Date(iso).toLocaleDateString('pt-BR') : '—'
 }
 
-export default function EditManhwaModal({ manhwa, onClose, onSaved }: Props) {
+export default function EditManhwaModal({ manhwa, saude, onClose, onSaved }: Props) {
     const [form, setForm] = useState<Partial<Manhwa>>(manhwa ?? VAZIO)
     const [saving, setSaving] = useState(false)
     const [error, setError] = useState<string | null>(null)
     const [topic, setTopic] = useState<TopicInfo | null>(null)
     const [topicErr, setTopicErr] = useState<string | null>(null)
     const [checking, setChecking] = useState(false)
+    const [ia, setIa] = useState<Saude | undefined>(saude)
+    const [iaRodando, setIaRodando] = useState(false)
+    const [iaErro, setIaErro] = useState<string | null>(null)
+
+    const pesquisarIa = async () => {
+        if (!manhwa) return
+        setIaRodando(true)
+        setIaErro(null)
+        try {
+            const r = await api<{ veredito: any; rotulo_novo: string | null }>(`/api/saude/${manhwa.id}/ia`, { method: 'POST' })
+            setIa(atual => ({
+                ...(atual ?? { manhwa_id: manhwa.id, fonte_status: null, atencao: null }),
+                ia_situacao: r.veredito.situacao, ia_confianca: r.veredito.confianca, ia_resumo: r.veredito.resumo,
+                ia_fontes: r.veredito.fontes, ia_checado_at: new Date().toISOString(),
+            }))
+            // O servidor já trocou o rótulo: o formulário acompanha, senão o Salvar desfaria.
+            if (r.rotulo_novo) setForm(f => ({ ...f, andamento: r.rotulo_novo }))
+            onSaved()
+        } catch (e: any) {
+            setIaErro(e.message)
+        } finally {
+            setIaRodando(false)
+        }
+    }
 
     const set = <K extends keyof Manhwa>(k: K, v: Manhwa[K]) => setForm(f => ({ ...f, [k]: v }))
     const fonteMudou = (manhwa?.notes ?? '') !== (form.notes ?? '')
@@ -124,6 +149,51 @@ export default function EditManhwaModal({ manhwa, onClose, onSaved }: Props) {
                         )}
                     </div>
 
+                    {manhwa && (
+                        <div className="text-xs bg-background-dark border border-gray-800 rounded-lg p-3 space-y-2">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                <span className="font-medium text-gray-200">Saúde da fonte</span>
+                                <button type="button" className="btn-ghost !py-1" disabled={iaRodando} onClick={pesquisarIa}>
+                                    {iaRodando ? <Loader2 size={14} className="animate-spin" /> : <Bot size={14} />}
+                                    {iaRodando ? 'Pesquisando (~1 min)…' : 'Pesquisar com IA agora'}
+                                </button>
+                            </div>
+                            {ia?.atencao && (
+                                <p className="text-amber-400 flex items-start gap-1.5"><AlertTriangle size={13} className="mt-0.5 shrink-0" />{ia.atencao}</p>
+                            )}
+                            {ia?.fonte_status ? (
+                                <p className="text-gray-400">
+                                    {ia.fonte_tipo === 'telegram' ? 'Telegram' : ia.fonte_tipo ?? 'Tipo de fonte não suportado ainda'}
+                                    {' · '}{FONTE_STATUS_LABEL[ia.fonte_status] ?? ia.fonte_status}
+                                    {ia.ultimo_post_at && <> · último capítulo em {data(ia.ultimo_post_at)}</>}
+                                    {ia.checado_at && <> · checado em {data(ia.checado_at)}</>}
+                                    {ia.erro_msg && <span className="block text-gray-500">{ia.erro_msg}</span>}
+                                </p>
+                            ) : (
+                                <p className="text-gray-500">Ainda não verificado — use &quot;Verificar fontes&quot; na aba Sincronizar.</p>
+                            )}
+                            {ia?.ia_situacao && (
+                                <div className="text-gray-300 space-y-1">
+                                    <p>
+                                        IA: <b>{ANDAMENTO_LABEL[ia.ia_situacao] ?? 'Não soube dizer'}</b>
+                                        <span className="text-gray-500"> · confiança {ia.ia_confianca}{ia.ia_checado_at && ` · ${data(ia.ia_checado_at)}`}</span>
+                                    </p>
+                                    {ia.ia_resumo && <p className="text-gray-400">{ia.ia_resumo}</p>}
+                                    {!!ia.ia_fontes?.length && (
+                                        <p className="flex flex-wrap gap-x-2">
+                                            {ia.ia_fontes.map(u => (
+                                                <a key={u} href={u} target="_blank" rel="noreferrer" className="text-blue-400 hover:underline truncate max-w-[16rem]">
+                                                    {u.replace(/^https?:\/\/(www\.)?/, '')}
+                                                </a>
+                                            ))}
+                                        </p>
+                                    )}
+                                </div>
+                            )}
+                            {iaErro && <p className="text-red-400">{iaErro}</p>}
+                        </div>
+                    )}
+
                     <label className="block text-xs text-gray-400 space-y-1">
                         <span>URL da capa</span>
                         <input className="input" value={form.cover_url ?? ''} onChange={e => set('cover_url', e.target.value)} />
@@ -134,7 +204,9 @@ export default function EditManhwaModal({ manhwa, onClose, onSaved }: Props) {
                             <span>Andamento</span>
                             <select className="input" value={form.andamento ?? 'andamento'} onChange={e => set('andamento', e.target.value)}>
                                 <option value="andamento">Em andamento</option>
+                                <option value="hiato">Hiato</option>
                                 <option value="finalizado">Finalizado</option>
+                                <option value="cancelado">Cancelado</option>
                             </select>
                         </label>
                         <label className="text-xs text-gray-400 space-y-1">
