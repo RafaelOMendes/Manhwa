@@ -116,6 +116,9 @@ def estado_vazio() -> dict:
         "checados": 0, "total": 0, "ia_feitos": 0, "ia_total": 0,
         "contagem": {}, "rotulos_alterados": [], "erros_ia": [], "mensagem": None,
         "parametros": None,
+        "ia_ok": 0, "ia_falhas": 0,
+        # IA fora do ar pra todo mundo (deslogado, limite): a rodada parou aqui
+        "ia_bloqueio": None,
     }
 
 
@@ -124,16 +127,20 @@ _tarefa: Optional[asyncio.Task] = None
 
 
 def iniciar(session_maker, get_scraper, usar_ia: bool = True, ia_max: int = 30,
-            ids: Optional[list] = None, verificador_ia: Callable = None) -> bool:
-    """Dispara a verificação em segundo plano. False se já tem uma rodando."""
+            ids: Optional[list] = None, verificador_ia: Callable = None, so_ia: bool = False) -> bool:
+    """Dispara a verificação em segundo plano. False se já tem uma rodando.
+
+    `so_ia`: pula a checagem do Telegram e usa o status gravado na última
+    verificação (útil depois de logar de novo no Claude Code)."""
     global _tarefa, ESTADO
     if _tarefa is not None and not _tarefa.done():
         return False
     ESTADO = estado_vazio()
     ESTADO.update(rodando=True, fase="preparando", iniciado_em=datetime.now(timezone.utc).isoformat(),
-                  parametros={"usar_ia": usar_ia, "ia_max": ia_max, "ids": ids})
+                  parametros={"usar_ia": usar_ia, "ia_max": ia_max, "ids": ids, "so_ia": so_ia})
     _tarefa = asyncio.create_task(
-        executar(session_maker, get_scraper, usar_ia, ia_max, ids, verificador_ia or ia_situacao.verificar))
+        executar(session_maker, get_scraper, usar_ia or so_ia, ia_max, ids,
+                 verificador_ia or ia_situacao.verificar, so_ia))
     return True
 
 
@@ -172,17 +179,26 @@ async def _gravar(session_maker, linhas: dict, rotulos: dict):
                     raise
 
 
-async def executar(session_maker, get_scraper, usar_ia, ia_max, ids, verificador_ia):
+async def executar(session_maker, get_scraper, usar_ia, ia_max, ids, verificador_ia, so_ia=False):
     inicio = time.time()
     try:
-        await _executar(session_maker, get_scraper, usar_ia, ia_max, ids, verificador_ia)
+        await _executar(session_maker, get_scraper, usar_ia, ia_max, ids, verificador_ia, so_ia)
         c = ESTADO["contagem"]
-        ESTADO["mensagem"] = (
-            f"{ESTADO['checados']} fontes checadas em {round(time.time() - inicio)}s: "
-            f"{c.get('ok', 0)} ok, {c.get('parado', 0)} paradas, {c.get('morto', 0)} mortas, "
-            f"{c.get('vazio', 0)} vazias, {c.get('erro', 0)} com erro temporário. "
-            f"IA: {ESTADO['ia_feitos']} verificados, {len(ESTADO['rotulos_alterados'])} rótulos trocados."
-        )
+        partes = []
+        if not so_ia:
+            partes.append(
+                f"{ESTADO['checados']} fontes checadas em {round(time.time() - inicio)}s: "
+                f"{c.get('ok', 0)} ok, {c.get('parado', 0)} paradas, {c.get('morto', 0)} mortas, "
+                f"{c.get('vazio', 0)} vazias, {c.get('erro', 0)} com erro temporário.")
+        if usar_ia:
+            ia = f"IA: {ESTADO['ia_ok']} pesquisados"
+            if ESTADO["ia_falhas"]:
+                ia += f", {ESTADO['ia_falhas']} falharam"
+            ia += f", {len([r for r in ESTADO['rotulos_alterados'] if r['por'].startswith('IA')])} rótulos trocados."
+            if ESTADO["ia_bloqueio"]:
+                ia += " A IA parou: " + ESTADO["ia_bloqueio"]
+            partes.append(ia)
+        ESTADO["mensagem"] = " ".join(partes)
     except Exception as exc:
         from error_logger import log_error
         log_error(exc, context="Verificação de fontes (saude.executar)")
@@ -191,7 +207,7 @@ async def executar(session_maker, get_scraper, usar_ia, ia_max, ids, verificador
         ESTADO.update(rodando=False, fase="concluido", terminado_em=datetime.now(timezone.utc).isoformat())
 
 
-async def _executar(session_maker, get_scraper, usar_ia, ia_max, ids, verificador_ia):
+async def _executar(session_maker, get_scraper, usar_ia, ia_max, ids, verificador_ia, so_ia=False):
     agora = datetime.now(timezone.utc)
     async with session_maker() as s:
         q = select(ManhwaModel.id, ManhwaModel.title, ManhwaModel.notes, ManhwaModel.andamento,
@@ -253,14 +269,22 @@ async def _executar(session_maker, get_scraper, usar_ia, ia_max, ids, verificado
                 rotulos_pend.clear()
                 await _gravar(session_maker, lote, rot)
 
-    await asyncio.gather(*(checar_um(m) for m in manhwas))
-    await _gravar(session_maker, dict(pendentes), dict(rotulos_pend))
+    if so_ia:
+        resultado = {mid: a.get("fonte_status") for mid, a in anteriores.items()}
+    else:
+        await asyncio.gather(*(checar_um(m) for m in manhwas))
+        await _gravar(session_maker, dict(pendentes), dict(rotulos_pend))
 
     if not usar_ia or ia_max <= 0:
         return
-    if not ia_situacao.cli_disponivel() and verificador_ia is ia_situacao.verificar:
-        ESTADO["erros_ia"].append({"id": None, "title": None, "erro": "Claude Code CLI não encontrado"})
-        return
+    if verificador_ia is ia_situacao.verificar:
+        # Checagem prévia barata: deslogado = nem tenta (antes, 30 falhas iguais).
+        if not ia_situacao.cli_disponivel():
+            ESTADO["ia_bloqueio"] = "Claude Code CLI não encontrado (defina CLAUDE_CLI_PATH)."
+            return
+        if await asyncio.to_thread(ia_situacao.esta_logado) is False:
+            ESTADO["ia_bloqueio"] = ia_situacao.MSG_LOGIN
+            return
 
     candidatos = [m for m in manhwas
                   if precisa_ia(resultado.get(m["id"]), m["andamento"],
@@ -280,13 +304,20 @@ async def _executar(session_maker, get_scraper, usar_ia, ia_max, ids, verificado
 
     async def ia_um(m):
         async with sem_ia:
+            if ESTADO["ia_bloqueio"]:  # alguém já viu que a IA está fora: não tenta mais
+                return
             try:
                 veredito = await asyncio.to_thread(verificador_ia, m["title"], ultimo_de.get(m["id"]), agora)
+            except ia_situacao.IaIndisponivel as exc:
+                ESTADO["ia_bloqueio"] = str(exc)
+                return
             except Exception as exc:
+                ESTADO["ia_falhas"] += 1
                 ESTADO["erros_ia"].append({"id": m["id"], "title": m["title"], "erro": str(exc)[:300]})
                 return
             finally:
                 ESTADO["ia_feitos"] += 1
+        ESTADO["ia_ok"] += 1
         await aplicar_veredito(session_maker, m["id"], m["title"], m["andamento"], veredito)
 
     await asyncio.gather(*(ia_um(m) for m in candidatos))

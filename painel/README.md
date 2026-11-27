@@ -18,6 +18,7 @@ Ou `iniciaPainel.bat` na raiz. Abre em `http://localhost:3001`.
   - *Verificar fontes* — `POST /api/saude/verificar` em segundo plano (barra de progresso via `GET /api/saude/status`):
     tópico morto/vazio/parado há mais de 14 dias vira **ponto de atenção**; nos parados, a IA (Claude Code com busca
     na web) descobre se está em hiato, finalizado ou cancelado e troca o rótulo. "Máx. pesquisas por rodada" limita a IA.
+    **Só IA nos parados** pula o Telegram e usa a última checagem (ex.: depois de logar de novo no Claude Code).
   - *Revisar contagens* — `POST /api/manhwas/review-all` (`?limit=N` opcional). Lista os atualizados e os que
     falharam, com o `error_type` de cada um.
   - *Baixar capítulos* — `POST /api/manhwas/download-all`, o mesmo "Sincronizar" do site.

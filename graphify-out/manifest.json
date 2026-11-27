@@ -30,9 +30,9 @@
     "semantic_hash": "7ef9f5edc693e896e11c7238d0f973ce"
   },
   "backend/main.py": {
-    "mtime": 1795480931.1155288,
-    "seen": 1795481009.907686,
-    "ast_hash": "de743b952dfc8e7a11ea630c6d0cfbfe",
+    "mtime": 1795747616.3150945,
+    "seen": 1795747774.858317,
+    "ast_hash": "2ef9b6506b9dd7a2f80ef664c7bd9995",
     "semantic_hash": ""
   },
   "backend/models.py": {
@@ -306,9 +306,9 @@
     "semantic_hash": "817fe671013b35ae0bc9301dfe449a87"
   },
   "AGENT_INSTRUCTIONS.md": {
-    "mtime": 1795483875.8515396,
-    "seen": 1795483882.6671422,
-    "ast_hash": "a89868d21092a0e8e99db8cfb05457d2",
+    "mtime": 1795747757.4193108,
+    "seen": 1795747774.858317,
+    "ast_hash": "1c2f53f88089c3b6a385b5254632b044",
     "semantic_hash": ""
   },
   "CLAUDE.md": {
@@ -840,9 +840,9 @@
     "semantic_hash": ""
   },
   "painel/lib/types.ts": {
-    "mtime": 1795480780.9389875,
-    "seen": 1795481009.907686,
-    "ast_hash": "6a1c216c2c632007abfaa6f473cbd632",
+    "mtime": 1795747744.7033944,
+    "seen": 1795747774.858317,
+    "ast_hash": "cf82ce0473a78edc9512d4022384ed46",
     "semantic_hash": ""
   },
   "painel/next-env.d.ts": {
@@ -882,9 +882,9 @@
     "semantic_hash": ""
   },
   "painel/README.md": {
-    "mtime": 1795481002.5677116,
-    "seen": 1795481009.907686,
-    "ast_hash": "1ad56bdb80883c26778022a7b41c6bd7",
+    "mtime": 1795747757.4193108,
+    "seen": 1795747774.858317,
+    "ast_hash": "989dec0d9f788f6b7986699081c1631f",
     "semantic_hash": ""
   },
   "backend/fontes.py": {
@@ -894,27 +894,27 @@
     "semantic_hash": ""
   },
   "backend/ia_situacao.py": {
-    "mtime": 1795480524.86458,
-    "seen": 1795481009.907686,
-    "ast_hash": "18741881e1b95f5d006df9dfe3504c56",
+    "mtime": 1795747616.3120067,
+    "seen": 1795747774.858317,
+    "ast_hash": "8197ed0ca9355f9df5d4b4fe5c1254ce",
     "semantic_hash": ""
   },
   "backend/saude.py": {
-    "mtime": 1795480931.1155288,
-    "seen": 1795481009.907686,
-    "ast_hash": "ddef08eb9ad97e129fd3b5eb372b7598",
+    "mtime": 1795747616.3135118,
+    "seen": 1795747774.858317,
+    "ast_hash": "bc6f7ba51ec359a8d67cb13bb50074b8",
     "semantic_hash": ""
   },
   "backend/test_saude.py": {
-    "mtime": 1795480931.1699648,
-    "seen": 1795481009.907686,
-    "ast_hash": "7fac135743b75657c32bbc7e97d075f7",
+    "mtime": 1795747628.9056306,
+    "seen": 1795747774.858317,
+    "ast_hash": "0612f66b509387820307904083133c51",
     "semantic_hash": ""
   },
   "painel/components/SaudeSection.tsx": {
-    "mtime": 1795480800.5808318,
-    "seen": 1795481009.907686,
-    "ast_hash": "65a12e53dd0e9488675a137944080cdd",
+    "mtime": 1795747744.7033944,
+    "seen": 1795747774.858317,
+    "ast_hash": "34d89fc18f59057c73333a89bd445b3a",
     "semantic_hash": ""
   },
   "frontend/package-lock.json": {

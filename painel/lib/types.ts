@@ -66,6 +66,11 @@ export interface EstadoSaude {
     rotulos_alterados: { id: number; title: string; de: string; para: string; por: string }[]
     erros_ia: { id: number | null; title: string | null; erro: string }[]
     mensagem: string | null
+    ia_ok?: number
+    ia_falhas?: number
+    /** A IA ficou fora do ar na rodada inteira (deslogado, limite de uso). */
+    ia_bloqueio?: string | null
+    parametros?: { usar_ia: boolean; ia_max: number; so_ia?: boolean } | null
 }
 
 export const ANDAMENTO_LABEL: Record<string, string> = {

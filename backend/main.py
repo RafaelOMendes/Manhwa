@@ -2087,13 +2087,15 @@ class SaudeVerificarRequest(BaseModel):
     usar_ia: bool = True
     ia_max: int = 30          # máximo de manhwas que a IA pesquisa nesta rodada
     ids: Optional[List[int]] = None  # None = todos os manhwas
+    so_ia: bool = False       # pula o Telegram e usa o status da última verificação
 
 
 @app.post("/api/saude/verificar", status_code=202)
 async def saude_verificar(req: SaudeVerificarRequest):
     """Dispara a verificação de fontes em segundo plano. Acompanhe por GET /api/saude/status."""
     ia_max = max(0, min(req.ia_max, 500))
-    if not saude.iniciar(async_session_maker, get_telegram_scraper, usar_ia=req.usar_ia, ia_max=ia_max, ids=req.ids):
+    if not saude.iniciar(async_session_maker, get_telegram_scraper, usar_ia=req.usar_ia, ia_max=ia_max, ids=req.ids,
+                         so_ia=req.so_ia):
         return JSONResponse(status_code=409, content={"success": False, "message": "Já tem uma verificação rodando.",
                                                       "estado": saude.ESTADO})
     return {"success": True, "message": "Verificação iniciada.", "estado": saude.ESTADO}
@@ -2131,6 +2133,8 @@ async def saude_ia_um(manhwa_id: int):
     try:
         veredito = await asyncio.to_thread(ia_situacao.verificar, titulo, saude._utc(ultimo),
                                            datetime.now(timezone.utc))
+    except ia_situacao.IaIndisponivel as e:
+        return JSONResponse(status_code=503, content={"success": False, "message": str(e)})
     except RuntimeError as e:
         return JSONResponse(status_code=502, content={"success": False, "message": str(e)})
     novo = await saude.aplicar_veredito(async_session_maker, manhwa_id, titulo, andamento, veredito)

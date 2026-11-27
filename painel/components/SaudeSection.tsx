@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { CheckCircle, HeartPulse, Loader2, XCircle } from 'lucide-react'
+import { AlertTriangle, Bot, CheckCircle, HeartPulse, Loader2, XCircle } from 'lucide-react'
 import { api } from '@/lib/api'
 import { ANDAMENTO_LABEL, EstadoSaude } from '@/lib/types'
 
@@ -31,11 +31,11 @@ export default function SaudeSection({ onChanged }: { onChanged: () => void }) {
         return () => clearInterval(t)
     }, [estado?.rodando, atualizar])
 
-    const iniciar = async () => {
+    const iniciar = async (soIa = false) => {
         setErro(null)
         try {
             const r = await api<{ estado: EstadoSaude }>('/api/saude/verificar', {
-                method: 'POST', body: { usar_ia: usarIa, ia_max: Number(iaMax || 0) },
+                method: 'POST', body: { usar_ia: usarIa || soIa, ia_max: Number(iaMax || 0), so_ia: soIa },
             })
             estavaRodando.current = true
             setEstado(r.estado)
@@ -68,27 +68,41 @@ export default function SaudeSection({ onChanged }: { onChanged: () => void }) {
                     <input className="input" inputMode="numeric" value={iaMax} disabled={!usarIa || rodando}
                         onChange={e => setIaMax(e.target.value.replace(/\D/g, ''))} />
                 </label>
-                <button className="btn-primary" disabled={rodando} onClick={iniciar}>
+                <button className="btn-primary" disabled={rodando} onClick={() => iniciar(false)}>
                     {rodando ? <Loader2 size={16} className="animate-spin" /> : <HeartPulse size={16} />}
                     {rodando ? 'Verificando…' : 'Verificar todos'}
+                </button>
+                <button className="btn-ghost" disabled={rodando || !Number(iaMax)} onClick={() => iniciar(true)}
+                    title="Não recheca o Telegram: usa o status da última verificação e só pesquisa os parados com IA">
+                    <Bot size={16} /> Só IA nos parados
                 </button>
             </div>
             {erro && <p className="text-sm text-red-400">{erro}</p>}
 
             {estado && (rodando || estado.terminado_em) && (
                 <div className="space-y-2">
-                    <Barra rotulo={`Fontes ${estado.checados}/${estado.total}`} pct={pct} ativa={rodando && estado.fase === 'checando fontes'} />
+                    {!estado.parametros?.so_ia && (
+                        <Barra rotulo={`Fontes ${estado.checados}/${estado.total}`} pct={pct} ativa={rodando && estado.fase === 'checando fontes'} />
+                    )}
                     {(estado.ia_total > 0 || estado.fase?.includes('IA')) && (
                         <Barra rotulo={`IA ${estado.ia_feitos}/${estado.ia_total}`} pct={pctIa} ativa={rodando && !!estado.fase?.includes('IA')} />
                     )}
                     {rodando && <p className="text-xs text-blue-300">{estado.fase}… pode fechar a aba, o servidor continua.</p>}
-                    {!rodando && estado.mensagem && (
-                        <div className={`flex items-start gap-2 text-sm px-3 py-2 rounded-lg border ${estado.mensagem.startsWith('Falhou')
-                            ? 'bg-red-900/30 text-red-300 border-red-800/50' : 'bg-green-900/30 text-green-300 border-green-800/50'}`}>
-                            {estado.mensagem.startsWith('Falhou') ? <XCircle size={16} className="mt-0.5 shrink-0" /> : <CheckCircle size={16} className="mt-0.5 shrink-0" />}
-                            <span>{estado.mensagem}</span>
-                        </div>
-                    )}
+                    {!rodando && estado.mensagem && (() => {
+                        const falhou = estado.mensagem.startsWith('Falhou')
+                        const aviso = !falhou && (!!estado.ia_bloqueio || !!estado.ia_falhas)
+                        return (
+                            <div className={`flex items-start gap-2 text-sm px-3 py-2 rounded-lg border ${falhou
+                                ? 'bg-red-900/30 text-red-300 border-red-800/50'
+                                : aviso ? 'bg-amber-900/30 text-amber-200 border-amber-700/50'
+                                    : 'bg-green-900/30 text-green-300 border-green-800/50'}`}>
+                                {falhou ? <XCircle size={16} className="mt-0.5 shrink-0" />
+                                    : aviso ? <AlertTriangle size={16} className="mt-0.5 shrink-0" />
+                                        : <CheckCircle size={16} className="mt-0.5 shrink-0" />}
+                                <span>{estado.mensagem}</span>
+                            </div>
+                        )
+                    })()}
                     {estado.rotulos_alterados.length > 0 && (
                         <details open className="bg-background-darker border border-gray-800 rounded-lg">
                             <summary className="cursor-pointer px-3 py-2 text-sm font-medium">Rótulos trocados ({estado.rotulos_alterados.length})</summary>

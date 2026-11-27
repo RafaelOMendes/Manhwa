@@ -355,6 +355,11 @@ A lista principal da home (todos os filtros, **exceto `top30`**, que continua po
      `ia_max` por rodada (padrão 30), quem leio/baixo primeiro, `SAUDE_IA_PARALELO`=2. Confiança média/alta troca o
      rótulo (`andamento` do manhwa: andamento | hiato | finalizado | cancelado) via `UPDATE` só dessa coluna. ~30–90s
      por manhwa. `POST /api/saude/{id}/ia` faz um só, na hora.
+  - **IA fora do ar** (Claude Code deslogado — a sessão OAuth expira — ou limite de uso): antes da fase da IA o job
+    roda `claude auth status` (não gasta uso) e, se `loggedIn` for false, nem tenta; durante a rodada, o primeiro
+    `IaIndisponivel` (`ia_situacao._erro_geral`) para o resto. Fica em `ESTADO["ia_bloqueio"]`, nada é marcado como
+    pesquisado. Corrige com `claude` + `/login` no PC do backend e `so_ia: true` (botão "Só IA nos parados"), que pula o
+    Telegram e usa o `fonte_status` gravado.
   - **Atenção** = `saude.motivo_atencao()`, calculada na leitura (`GET /api/saude`), não gravada: sem fonte, morto,
     vazio, parado sem veredito / com IA incerta / com IA dizendo que a obra segue saindo. Hiato confirmado sai da atenção.
   - **Re-vínculo no import**: manhwa `morto`/`vazio` fica fora de `_ler_existentes` (o scraper relê o post inteiro). Se o

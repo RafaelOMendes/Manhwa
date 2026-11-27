@@ -21,6 +21,27 @@ import tempfile
 from datetime import datetime
 from typing import Optional
 
+MSG_LOGIN = ("O Claude Code deste PC está deslogado (sessão expirada). No PC do backend, abra um terminal, "
+             "rode `claude` e use /login (ou `claude auth login`); depois clique em \"Só IA nos parados\".")
+MSG_LIMITE = "A assinatura do Claude atingiu o limite de uso agora. Tente de novo mais tarde."
+
+
+class IaIndisponivel(RuntimeError):
+    """A IA não roda para NINGUÉM agora (deslogado, limite de uso): a rodada para
+    em vez de repetir a mesma falha em cada manhwa."""
+
+
+def _erro_geral(texto: str):
+    """IaIndisponivel com a mensagem certa se o erro é de login/limite; senão None."""
+    t = (texto or "").lower()
+    if any(m in t for m in ("authenticate", "oauth", "not logged in", "/login", "invalid api key",
+                            "please run /login", "unauthorized")):
+        return IaIndisponivel(MSG_LOGIN)
+    if any(m in t for m in ("usage limit", "limit reached", "rate limit", "credit balance")):
+        return IaIndisponivel(MSG_LIMITE)
+    return None
+
+
 SITUACOES = ("andamento", "hiato", "finalizado", "cancelado", "desconhecido")
 CONFIANCAS = ("alta", "media", "baixa")
 
@@ -67,6 +88,19 @@ def cli_disponivel() -> bool:
     return _cli() is not None
 
 
+def esta_logado() -> Optional[bool]:
+    """`claude auth status` (não gasta uso): True/False, ou None se não deu pra saber."""
+    cmd = _cli()
+    if not cmd:
+        return False
+    try:
+        proc = subprocess.run([*cmd, "auth", "status"], capture_output=True, text=True, encoding="utf-8",
+                              errors="replace", timeout=30, stdin=subprocess.DEVNULL)
+        return bool(json.loads(proc.stdout).get("loggedIn"))
+    except Exception:
+        return None
+
+
 def montar_prompt(titulo: str, ultimo_post: Optional[datetime], agora: datetime) -> str:
     if ultimo_post:
         dias = (agora - ultimo_post).days
@@ -86,7 +120,8 @@ def interpretar_saida(stdout: str) -> dict:
     if isinstance(dados, list):  # algumas versões devolvem a lista de eventos
         dados = next((e for e in reversed(dados) if isinstance(e, dict) and e.get("type") == "result"), {})
     if dados.get("is_error"):
-        raise RuntimeError(f"Claude Code devolveu erro: {dados.get('result') or dados.get('subtype')}")
+        texto = str(dados.get('result') or dados.get('subtype'))
+        raise _erro_geral(texto) or RuntimeError(f"Claude Code devolveu erro: {texto}")
     veredito = dados.get("structured_output")
     if not isinstance(veredito, dict):
         texto = (dados.get("result") or "").strip()
@@ -133,5 +168,6 @@ def verificar(titulo: str, ultimo_post: Optional[datetime], agora: datetime) -> 
         except subprocess.TimeoutExpired:
             raise RuntimeError(f"A IA passou de {timeout}s sem responder.")
     if proc.returncode != 0 and not proc.stdout.strip():
-        raise RuntimeError(f"Claude Code saiu com código {proc.returncode}: {proc.stderr.strip()[:300]}")
+        raise _erro_geral(proc.stderr) or RuntimeError(
+            f"Claude Code saiu com código {proc.returncode}: {proc.stderr.strip()[:300]}")
     return interpretar_saida(proc.stdout)

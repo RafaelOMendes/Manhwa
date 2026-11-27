@@ -250,11 +250,56 @@ async def parte_import():
     check([r["id"] for r in rel.get("revinculados", [])] == [x], "relatório lista o re-vinculado")
 
 
+async def parte_ia_fora():
+    print("\n7. IA deslogada para a rodada inteira; modo só-IA")
+    ids = [await novo(f"Parado {n}", f"https://t.me/c/9/{n}") for n in range(6)]
+    fake = FakeScraper({f"https://t.me/c/9/{n}": ok(dias(30)) for n in range(6)})
+
+    async def get_fake():
+        return fake
+
+    chamadas = []
+
+    def ia_deslogada(titulo, ultimo, agora):
+        chamadas.append(titulo)
+        raise ia_situacao.IaIndisponivel(ia_situacao.MSG_LOGIN)
+
+    saude.iniciar(database.async_session_maker, get_fake, usar_ia=True, ia_max=6, ids=ids, verificador_ia=ia_deslogada)
+    await saude.esperar()
+    est = saude.ESTADO
+    check(len(chamadas) <= saude.IA_PARALELO, f"parou cedo ({len(chamadas)} chamadas, não 6)")
+    check(est["ia_bloqueio"] == ia_situacao.MSG_LOGIN and not est["erros_ia"], "bloqueio único, sem 6 erros repetidos")
+    check("A IA parou" in est["mensagem"] and "deslogado" in est["mensagem"], "mensagem final explica o login")
+    _, r = await ler(ids[0])
+    check(r.ia_checado_at is None, "nada marcado como pesquisado (entra na próxima rodada)")
+
+    chamadas.clear()
+    fake.chamadas.clear()
+
+    def ia_ok(titulo, ultimo, agora):
+        chamadas.append(titulo)
+        return {"situacao": "finalizado", "confianca": "alta", "resumo": "Acabou.", "fontes": []}
+
+    saude.iniciar(database.async_session_maker, get_fake, usar_ia=False, ia_max=6, ids=ids,
+                  verificador_ia=ia_ok, so_ia=True)
+    await saude.esperar()
+    est = saude.ESTADO
+    check(not fake.chamadas, "só-IA não chama o Telegram")
+    check(len(chamadas) == 6 and est["ia_ok"] == 6, "só-IA pesquisou os 6 parados (status gravado)")
+    m, _ = await ler(ids[0])
+    check(m.andamento == "finalizado", "rótulo trocado no modo só-IA")
+    check("fontes checadas" not in est["mensagem"] and "6 pesquisados" in est["mensagem"], f"mensagem só da IA: {est['mensagem']}")
+    check(isinstance(ia_situacao._erro_geral("You've hit your usage limit"), ia_situacao.IaIndisponivel),
+          "limite de uso também para a rodada")
+    check(ia_situacao._erro_geral("timeout lendo página") is None, "erro comum não para a rodada")
+
+
 async def rodar():
     await database.create_tables()
     parte_pura()
     await parte_job()
     await parte_import()
+    await parte_ia_fora()
     await database.engine.dispose()
 
 
