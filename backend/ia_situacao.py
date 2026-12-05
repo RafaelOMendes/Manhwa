@@ -37,7 +37,8 @@ def _erro_geral(texto: str):
     if any(m in t for m in ("authenticate", "oauth", "not logged in", "/login", "invalid api key",
                             "please run /login", "unauthorized")):
         return IaIndisponivel(MSG_LOGIN)
-    if any(m in t for m in ("usage limit", "limit reached", "rate limit", "credit balance")):
+    if any(m in t for m in ("usage limit", "limit reached", "rate limit", "credit balance", "session limit",
+                            "hit your limit", "you've hit your")):
         return IaIndisponivel(MSG_LIMITE)
     return None
 

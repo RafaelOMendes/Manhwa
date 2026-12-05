@@ -894,9 +894,9 @@
     "semantic_hash": ""
   },
   "backend/ia_situacao.py": {
-    "mtime": 1795747616.3120067,
-    "seen": 1795747774.858317,
-    "ast_hash": "8197ed0ca9355f9df5d4b4fe5c1254ce",
+    "mtime": 1796471533.4108078,
+    "seen": 1796471548.6049101,
+    "ast_hash": "11be0e1251348dfe6dd4aea583651463",
     "semantic_hash": ""
   },
   "backend/saude.py": {
@@ -954,9 +954,9 @@
     "semantic_hash": ""
   },
   "backend/traducao/job.py": {
-    "mtime": 1796456269.3459518,
-    "seen": 1796456431.7711425,
-    "ast_hash": "8135f7d0bda6e3c99e842ba416586add",
+    "mtime": 1796471533.4108078,
+    "seen": 1796471548.6049101,
+    "ast_hash": "50c4c3117e97bbdbc0ac3e56e883a73f",
     "semantic_hash": ""
   },
   "backend/traducao/pipeline.py": {

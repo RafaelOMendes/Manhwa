@@ -174,7 +174,13 @@ async def _rodar(session_maker, download_dir_de, ids):
         checado = _utc(datetime.fromisoformat(checado)) if checado else None
         try:
             if slug is None or (slug == "" and (not checado or agora - checado > timedelta(days=SLUG_REVALIDA_DIAS))):
-                slug = await asyncio.to_thread(resolver_slug, titulo)
+                try:
+                    slug = await asyncio.to_thread(resolver_slug, titulo)
+                except RuntimeError as exc:
+                    geral = ia_situacao._erro_geral(str(exc))
+                    if geral:
+                        raise geral
+                    raise
                 await _gravar(session_maker, mid, asura_slug=slug, slug_checado_at=datetime.now(timezone.utc))
             if not slug:
                 ESTADO["pulados"].append({"id": mid, "title": titulo, "motivo": "não está na Asura"})
@@ -207,6 +213,10 @@ async def _rodar(session_maker, download_dir_de, ids):
                 ESTADO["bloqueio"] = str(exc)
                 break
             except Exception as exc:
+                geral = ia_situacao._erro_geral(str(exc))
+                if geral:
+                    ESTADO["bloqueio"] = str(geral)
+                    break
                 ESTADO["erros"].append({"id": mid, "title": titulo, "cap": c, "erro": str(exc)[:300]})
                 break  # não pula capítulo: tenta de novo na próxima rodada
         if faltam:

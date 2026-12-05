@@ -1,17 +1,17 @@
 # Graph Report - Manhwa  (2026-12-05)
 
 ## Corpus Check
-- 140 files · ~124,521 words
+- 140 files · ~124,551 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 22 file(s) not represented in the graph (top: (none) 5, .bat 5, .ttf 4)
 
 ## Summary
-- 1647 nodes · 3591 edges · 98 communities (57 shown, 41 thin omitted)
+- 1647 nodes · 3592 edges · 98 communities (57 shown, 41 thin omitted)
 - Extraction: 96% EXTRACTED · 4% INFERRED · 0% AMBIGUOUS · INFERRED: 136 edges (avg confidence: 0.9)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `be79a4fd`
+- Built from commit: `298ab366`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
