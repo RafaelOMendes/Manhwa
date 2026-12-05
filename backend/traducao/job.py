@@ -1,0 +1,217 @@
+# -*- coding: utf-8 -*-
+"""Job em segundo plano da tradução automática (roda depois do Sincronizar).
+
+Quem entra: manhwa com download ativo e
+- "forçar Asura" ligado, ou
+- sem capítulo novo no Telegram há mais de `DIAS_SEM_CAP` dias (ou tópico morto/vazio).
+
+Para cada um: acha a obra na Asura (busca + IA, guardado no banco), vê quais
+capítulos a Asura tem além do último que está na pasta e traduz em ordem, até
+`MAX_POR_RODADA` capítulos no total. O do Telegram tem preferência: se ele
+postar depois, o Sincronizar troca (ver `pipeline.limpar_apos_telegram`)."""
+import asyncio
+import os
+import re
+import unicodedata
+from datetime import datetime, timedelta, timezone
+from typing import Callable, Optional
+
+from sqlalchemy import select
+
+import ia_situacao
+from models import Manhwa as ManhwaModel, ManhwaSaude, ManhwaTraducao
+
+from . import asura, ia, pipeline
+
+DIAS_SEM_CAP = int(os.environ.get("TRADUCAO_DIAS_SEM_CAP", "30"))
+MAX_POR_RODADA = int(os.environ.get("TRADUCAO_MAX_POR_RODADA", "60"))
+MAX_POR_MANHWA = int(os.environ.get("TRADUCAO_MAX_POR_MANHWA", "15"))
+SLUG_REVALIDA_DIAS = 7
+
+
+def estado_vazio() -> dict:
+    return {"rodando": False, "fase": None, "iniciado_em": None, "terminado_em": None,
+            "manhwas": 0, "manhwa_atual": None, "capitulo_atual": None, "passo": None,
+            "traduzidos": [], "erros": [], "pulados": [], "mensagem": None, "bloqueio": None}
+
+
+ESTADO = estado_vazio()
+_tarefa: Optional[asyncio.Task] = None
+
+
+def _norm(s: str) -> str:
+    s = unicodedata.normalize("NFKD", s or "").encode("ascii", "ignore").decode().lower()
+    s = s.replace("'", "").replace("’", "")
+    return " ".join(re.findall(r"[a-z0-9]+", s))
+
+
+def _utc(d):
+    if d is None:
+        return None
+    return d if d.tzinfo else d.replace(tzinfo=timezone.utc)
+
+
+def elegivel(download: bool, forcar: bool, saude: Optional[dict], agora: datetime) -> bool:
+    if not download:
+        return False
+    if forcar:
+        return True
+    if not saude:
+        return False
+    if saude.get("fonte_status") in ("morto", "vazio"):
+        return True
+    ultimo = _utc(saude.get("ultimo_post_at"))
+    return bool(ultimo and (agora - ultimo) > timedelta(days=DIAS_SEM_CAP))
+
+
+def resolver_slug(titulo: str) -> str:
+    """Slug da obra na Asura ("" se não achou). Bloqueante."""
+    partes = [titulo] + [p.strip() for p in titulo.split(" - ") if p.strip()]
+    candidatos, vistos = [], set()
+    for p in partes:
+        try:
+            res = asura.buscar(p)
+        except Exception:
+            res = []
+        for c in res:
+            if c["slug"] not in vistos:
+                vistos.add(c["slug"])
+                candidatos.append(c)
+        for c in res:
+            if _norm(c["nome"]) == _norm(p):
+                return c["slug"]
+    escolha = ia.escolher_slug(titulo, candidatos)
+    if escolha["slug"] in vistos:
+        return escolha["slug"]
+    if escolha["nome_ingles"]:
+        try:
+            res = asura.buscar(escolha["nome_ingles"])
+        except Exception:
+            res = []
+        for c in res:
+            if _norm(c["nome"]) == _norm(escolha["nome_ingles"]):
+                return c["slug"]
+    return ""
+
+
+def iniciar(session_maker, download_dir_de: Callable[[str], str], ids: Optional[list] = None) -> bool:
+    global _tarefa, ESTADO
+    if _tarefa is not None and not _tarefa.done():
+        return False
+    ESTADO = estado_vazio()
+    ESTADO.update(rodando=True, fase="preparando", iniciado_em=datetime.now(timezone.utc).isoformat())
+    _tarefa = asyncio.create_task(_executar(session_maker, download_dir_de, ids))
+    return True
+
+
+def rodando() -> bool:
+    return _tarefa is not None and not _tarefa.done()
+
+
+async def esperar():
+    if _tarefa is not None:
+        await _tarefa
+
+
+async def _gravar(session_maker, mid: int, **campos):
+    async with session_maker() as s:
+        row = await s.get(ManhwaTraducao, mid)
+        if row is None:
+            row = ManhwaTraducao(manhwa_id=mid, forcar_asura=False)
+            s.add(row)
+        for k, v in campos.items():
+            setattr(row, k, v)
+        row.atualizado_at = datetime.now(timezone.utc)
+        await s.commit()
+
+
+async def _executar(session_maker, download_dir_de, ids):
+    try:
+        await _rodar(session_maker, download_dir_de, ids)
+        ESTADO["mensagem"] = (f"{len(ESTADO['traduzidos'])} capítulos traduzidos, "
+                              f"{len(ESTADO['erros'])} erros, {len(ESTADO['pulados'])} sem fonte na Asura.")
+        if ESTADO["bloqueio"]:
+            ESTADO["mensagem"] += " Parou: " + ESTADO["bloqueio"]
+    except Exception as exc:
+        from error_logger import log_error
+        log_error(exc, context="Tradução automática (traducao.job)")
+        ESTADO["mensagem"] = f"Falhou: {exc}"
+    finally:
+        ESTADO.update(rodando=False, fase="concluido", manhwa_atual=None, capitulo_atual=None, passo=None,
+                      terminado_em=datetime.now(timezone.utc).isoformat())
+
+
+async def _rodar(session_maker, download_dir_de, ids):
+    agora = datetime.now(timezone.utc)
+    async with session_maker() as s:
+        q = select(ManhwaModel.id, ManhwaModel.title, ManhwaModel.download, ManhwaModel.status)
+        if ids:
+            q = q.where(ManhwaModel.id.in_(ids))
+        manhwas = [dict(r._mapping) for r in (await s.execute(q)).all()]
+        saude = {r.manhwa_id: {"fonte_status": r.fonte_status, "ultimo_post_at": r.ultimo_post_at}
+                 for r in (await s.execute(select(ManhwaSaude))).scalars()}
+        trad = {r.manhwa_id: r.to_dict() for r in (await s.execute(select(ManhwaTraducao))).scalars()}
+    alvos = [m for m in manhwas
+             if elegivel(m["download"], (trad.get(m["id"]) or {}).get("forcar_asura", False), saude.get(m["id"]), agora)]
+    ESTADO.update(fase="traduzindo", manhwas=len(alvos))
+    if not alvos:
+        return
+    if not ia_situacao.cli_disponivel():
+        ESTADO["bloqueio"] = "Claude Code CLI não encontrado (defina CLAUDE_CLI_PATH)."
+        return
+    if await asyncio.to_thread(ia_situacao.esta_logado) is False:
+        ESTADO["bloqueio"] = ia_situacao.MSG_LOGIN
+        return
+    total = 0
+    for m in alvos:
+        if total >= MAX_POR_RODADA or ESTADO["bloqueio"]:
+            break
+        mid, titulo = m["id"], m["title"]
+        ESTADO.update(manhwa_atual=titulo, capitulo_atual=None, passo="procurando na Asura")
+        info = trad.get(mid) or {}
+        slug = info.get("asura_slug")
+        checado = info.get("slug_checado_at")
+        checado = _utc(datetime.fromisoformat(checado)) if checado else None
+        try:
+            if slug is None or (slug == "" and (not checado or agora - checado > timedelta(days=SLUG_REVALIDA_DIAS))):
+                slug = await asyncio.to_thread(resolver_slug, titulo)
+                await _gravar(session_maker, mid, asura_slug=slug, slug_checado_at=datetime.now(timezone.utc))
+            if not slug:
+                ESTADO["pulados"].append({"id": mid, "title": titulo, "motivo": "não está na Asura"})
+                await _gravar(session_maker, mid, ultimo_status="sem_asura", ultimo_msg="Obra não encontrada na Asura")
+                continue
+            caps_asura = await asyncio.to_thread(asura.capitulos, slug)
+        except ia_situacao.IaIndisponivel as exc:
+            ESTADO["bloqueio"] = str(exc)
+            break
+        except Exception as exc:
+            ESTADO["erros"].append({"id": mid, "title": titulo, "erro": f"Asura: {exc}"[:300]})
+            continue
+        pasta = download_dir_de(titulo)
+        locais = pipeline.capitulos_locais(pasta)
+        maior = max(locais) if locais else 0
+        faltam = [c for c in caps_asura if c > maior and float(c).is_integer()][:MAX_POR_MANHWA]
+        feitos = 0
+        for c in faltam:
+            if total >= MAX_POR_RODADA or ESTADO["bloqueio"]:
+                break
+            ESTADO["capitulo_atual"] = c
+            try:
+                r = await asyncio.to_thread(pipeline.traduzir_capitulo, titulo, pasta, slug, c,
+                                            lambda t: ESTADO.__setitem__("passo", t))
+                ESTADO["traduzidos"].append({"id": mid, "title": titulo, "cap": c, "arquivo": r["arquivo"],
+                                             "falas": r["falas"]})
+                total += 1
+                feitos += 1
+            except ia_situacao.IaIndisponivel as exc:
+                ESTADO["bloqueio"] = str(exc)
+                break
+            except Exception as exc:
+                ESTADO["erros"].append({"id": mid, "title": titulo, "cap": c, "erro": str(exc)[:300]})
+                break  # não pula capítulo: tenta de novo na próxima rodada
+        if faltam:
+            msg = f"{feitos} de {len(faltam)} capítulo(s) novo(s) traduzido(s) da Asura"
+        else:
+            msg = f"Em dia com a Asura (último lá: {int(max(caps_asura)) if caps_asura else '—'})"
+        await _gravar(session_maker, mid, ultimo_status="ok" if not faltam or feitos == len(faltam) else "parcial",
+                      ultimo_msg=msg)

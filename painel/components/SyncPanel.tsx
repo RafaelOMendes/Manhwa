@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { CheckCircle, Download, FlaskConical, Loader2, RefreshCw, Send, XCircle } from 'lucide-react'
 import { api, DEFAULT_INDEX_LINK } from '@/lib/api'
 import SaudeSection from './SaudeSection'
+import TraducaoSection from './TraducaoSection'
 
 type Job = 'simular' | 'importar' | 'review' | 'download'
 
@@ -167,7 +168,7 @@ export default function SyncPanel({ onChanged }: { onChanged: () => void }) {
                 <div>
                     <h2 className="font-semibold text-lg">Baixar capítulos</h2>
                     <p className="text-xs text-gray-400">
-                        <code>POST /api/manhwas/download-all</code> — o mesmo &quot;Sincronizar&quot; do site: baixa os .cbz novos dos manhwas com download ligado.
+                        <code>POST /api/manhwas/download-all</code> — o mesmo &quot;Sincronizar&quot; do site: baixa os .cbz novos dos manhwas com download ligado e, no fim, dispara a tradução automática da Asura.
                     </p>
                 </div>
                 <button className="btn-blue" disabled={busy}
@@ -176,6 +177,8 @@ export default function SyncPanel({ onChanged }: { onChanged: () => void }) {
                 </button>
                 {downloadRes && <DownloadResult r={downloadRes} />}
             </section>
+
+            <TraducaoSection />
         </div>
     )
 }

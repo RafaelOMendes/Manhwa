@@ -22,8 +22,9 @@ from database import (
     is_transient_db_error,
     safe_rollback,
 )
-from models import Manhwa as ManhwaModel, ChapterProgress, ManhwaSaude
+from models import Manhwa as ManhwaModel, ChapterProgress, ManhwaSaude, ManhwaTraducao
 import saude
+from traducao import job as traducao_job, pipeline as traducao_pipeline
 from error_logger import log_error
 from chapter_progress_dedup import remover_duplicatas_progress
 from cbz_pages import listar_paginas, dimensoes_paginas
@@ -1046,10 +1047,15 @@ async def download_all_manhwas(db: AsyncSession = Depends(get_db)):
     all_manhwas = result.scalars().all()
     print(f"   Total de manhwas no banco: {len(all_manhwas)}")
 
+    forcados = set((await db.execute(
+        select(ManhwaTraducao.manhwa_id).where(ManhwaTraducao.forcar_asura == True)  # noqa: E712
+    )).scalars().all())
     manhwas_to_download = [
         m for m in all_manhwas
-        if m.notes and 't.me' in m.notes and m.download
+        if m.notes and 't.me' in m.notes and m.download and m.id not in forcados
     ]
+    if forcados:
+        print(f"   Só tradução da Asura (fora do Telegram): {len(forcados)}")
 
     print(f"   Com link Telegram + download ativo: {len(manhwas_to_download)}")
     
@@ -1066,6 +1072,8 @@ async def download_all_manhwas(db: AsyncSession = Depends(get_db)):
             "manhwas_processed": 0,
         }
         print(f"✅ Retornando resposta de sucesso ao frontend: {resposta['message']}")
+        _iniciar_traducao_pos_sync()
+        resposta["traducao_iniciada"] = traducao_job.rodando()
         return resposta
 
     # Listar os manhwas que serão processados
@@ -1100,6 +1108,13 @@ async def download_all_manhwas(db: AsyncSession = Depends(get_db)):
                     await asyncio.to_thread(_curar_pasta_download, manhwa.title)
                     dl_result = await scraper.download_cbz_from_topic(manhwa.notes, manhwa.title)
                     dl_result["manhwa_title"] = manhwa.title
+                    try:
+                        trocados = await asyncio.to_thread(
+                            traducao_pipeline.limpar_apos_telegram, _manhwa_download_dir(manhwa.title))
+                        if trocados:
+                            print(f"   🔁 Tradução do Claude trocada pela do Telegram: {', '.join(trocados)}")
+                    except OSError as exc:
+                        print(f"   ⚠️  Não deu pra limpar as traduções do Claude: {exc}")
                     
                     elapsed = time.time() - manhwa_start
                     dl = dl_result.get('downloaded', 0)
@@ -1197,6 +1212,8 @@ async def download_all_manhwas(db: AsyncSession = Depends(get_db)):
                 "manhwas_processed": len(manhwas_to_download),
             }
             print(f"❌ Retornando resposta de falha (revertida) ao frontend: {resposta['message']}")
+            _iniciar_traducao_pos_sync()
+            resposta["traducao_iniciada"] = traducao_job.rodando()
             return resposta
 
         # Todos os manhwas tiveram sucesso: persistir agora, numa conexão nova,
@@ -1231,6 +1248,8 @@ async def download_all_manhwas(db: AsyncSession = Depends(get_db)):
             "manhwas_processed": len(manhwas_to_download),
         }
         print(f"✅ Retornando resposta de sucesso ao frontend: {resposta['message']}")
+        _iniciar_traducao_pos_sync()
+        resposta["traducao_iniciada"] = traducao_job.rodando()
         return resposta
 
     except ImportError:
@@ -1261,6 +1280,70 @@ async def download_all_manhwas(db: AsyncSession = Depends(get_db)):
             "total_errors": 0,
             "manhwas_processed": 0,
         })
+
+def _pasta_para_traducao(title: str) -> str:
+    return _pasta_existente(title) or _manhwa_download_dir(title)
+
+
+def _iniciar_traducao_pos_sync():
+    """Depois do Sincronizar: traduz da Asura quem está parado há mais de 30 dias
+    (ou com "forçar Asura"). Em segundo plano — acompanhe em /api/traducao/status."""
+    if os.environ.get("TRADUCAO_AUTO", "1") == "0":
+        return
+    if traducao_job.iniciar(async_session_maker, _pasta_para_traducao):
+        print("🈯 Tradução automática (Asura → PT-BR) iniciada em segundo plano.")
+
+
+class TraducaoConfig(BaseModel):
+    forcar_asura: Optional[bool] = None
+    asura_slug: Optional[str] = None
+
+
+class TraducaoIniciar(BaseModel):
+    ids: Optional[List[int]] = None
+
+
+@app.get("/api/traducao/status")
+def traducao_status():
+    return traducao_job.ESTADO
+
+
+@app.post("/api/traducao/iniciar", status_code=202)
+async def traducao_iniciar(req: TraducaoIniciar):
+    if not traducao_job.iniciar(async_session_maker, _pasta_para_traducao, ids=req.ids):
+        return JSONResponse(status_code=409, content={"success": False, "message": "Já tem uma tradução rodando.",
+                                                      "estado": traducao_job.ESTADO})
+    return {"success": True, "message": "Tradução iniciada.", "estado": traducao_job.ESTADO}
+
+
+@app.get("/api/traducao")
+async def traducao_listar(db: AsyncSession = Depends(get_db)):
+    """Config/estado da tradução automática de cada manhwa que tem linha."""
+    linhas = [r.to_dict() for r in (await db.execute(select(ManhwaTraducao))).scalars()]
+    return linhas
+
+
+@app.put("/api/traducao/{manhwa_id}")
+async def traducao_configurar(manhwa_id: int, req: TraducaoConfig, db: AsyncSession = Depends(get_db)):
+    """Liga/desliga "só tradução da Asura" e/ou corrige o slug da obra na Asura."""
+    m = await db.get(ManhwaModel, manhwa_id)
+    if m is None:
+        raise HTTPException(status_code=404, detail="Manhwa não encontrado")
+    row = await db.get(ManhwaTraducao, manhwa_id)
+    if row is None:
+        row = ManhwaTraducao(manhwa_id=manhwa_id, forcar_asura=False)
+        db.add(row)
+    if req.forcar_asura is not None:
+        row.forcar_asura = req.forcar_asura
+    if req.asura_slug is not None:
+        slug = req.asura_slug.strip()
+        mm = re.search(r"/comics/([a-z0-9-]+)", slug)
+        row.asura_slug = mm.group(1) if mm else slug
+        row.slug_checado_at = datetime.now(timezone.utc)
+    row.atualizado_at = datetime.now(timezone.utc)
+    await db.commit()
+    return row.to_dict()
+
 
 @app.post("/api/manhwas/review-all")
 async def review_all_manhwas(limit: Optional[int] = None, db: AsyncSession = Depends(get_db)):
@@ -2110,11 +2193,18 @@ def saude_status():
 async def saude_listar(db: AsyncSession = Depends(get_db)):
     """Saúde de cada manhwa + o motivo de atenção (None = tudo certo)."""
     linhas = {r.manhwa_id: r.to_dict() for r in (await db.execute(select(ManhwaSaude))).scalars()}
+    trad = {r.manhwa_id: r.to_dict() for r in (await db.execute(select(ManhwaTraducao))).scalars()}
     res = await db.execute(select(ManhwaModel.id, ManhwaModel.andamento, ManhwaModel.notes))
     saida = []
     for mid, andamento, notes in res.all():
         info = linhas.get(mid) or {"manhwa_id": mid, "fonte_status": None}
         info["atencao"] = saude.motivo_atencao(linhas.get(mid), andamento, notes)
+        t = trad.get(mid)
+        if t:
+            info["traducao"] = t
+            # A tradução automática da Asura está cobrindo o buraco do Telegram: não é mais alerta.
+            if info["atencao"] and t.get("asura_slug") and t.get("ultimo_status") in ("ok", "parcial"):
+                info["atencao"] = None
         saida.append(info)
     return saida
 

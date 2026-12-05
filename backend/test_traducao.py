@@ -1,0 +1,95 @@
+# -*- coding: utf-8 -*-
+"""Tradução automática (traducao/): quem entra na fila, nome dos arquivos e a
+troca pelo capítulo do Telegram. Roda sem pytest: `python test_traducao.py`.
+Sem rede, sem IA (pastas temporárias e imagens sintéticas)."""
+import os
+import shutil
+import sys
+import tempfile
+import zipfile
+from datetime import datetime, timedelta, timezone
+
+import numpy as np
+
+from traducao import deteccao, diagramacao, job, pipeline
+
+falhas = []
+AGORA = datetime.now(timezone.utc)
+
+
+def check(cond, desc):
+    print(("  ok  " if cond else "  FALHOU ") + desc)
+    if not cond:
+        falhas.append(desc)
+
+
+def cbz(pasta, nome, conteudo=b"x"):
+    with zipfile.ZipFile(os.path.join(pasta, nome), "w") as z:
+        z.writestr("001.jpg", conteudo)
+
+
+print("elegível")
+check(job.elegivel(True, True, None, AGORA), "forçar Asura entra mesmo sem saúde")
+check(not job.elegivel(False, True, None, AGORA), "sem download não entra")
+check(job.elegivel(True, False, {"fonte_status": "morto"}, AGORA), "tópico morto entra")
+check(job.elegivel(True, False, {"fonte_status": "parado", "ultimo_post_at": AGORA - timedelta(days=31)}, AGORA),
+      "31 dias sem capítulo entra")
+check(not job.elegivel(True, False, {"fonte_status": "parado", "ultimo_post_at": AGORA - timedelta(days=20)}, AGORA),
+      "20 dias sem capítulo não entra")
+check(not job.elegivel(True, False, {"fonte_status": "ok", "ultimo_post_at": None}, AGORA), "sem data não entra")
+
+print("números e nomes")
+check(pipeline.numero_capitulo("Capítulo 252.cbz") == 252, "Capítulo N")
+check(pipeline.numero_capitulo("Chapter 160.cbz") == 160, "Chapter N")
+check(pipeline.numero_capitulo("Cap. 10.5.cbz") == 10.5, "capítulo fracionado")
+tmp = tempfile.mkdtemp(prefix="manhwa_trad_")
+try:
+    p1 = os.path.join(tmp, "a")
+    os.makedirs(p1)
+    cbz(p1, "Chapter 1.cbz")
+    cbz(p1, "Chapter 2.cbz")
+    check(pipeline.nome_arquivo(p1, 3) == "Chapter 3.cbz", "segue o padrão em inglês da pasta")
+    p2 = os.path.join(tmp, "b")
+    os.makedirs(p2)
+    cbz(p2, "Capítulo 1.cbz")
+    check(pipeline.nome_arquivo(p2, 2) == "Capítulo 2.cbz", "padrão em português")
+
+    print("troca pelo Telegram")
+    cbz(p2, "Capítulo 2.cbz", b"claude")
+    cbz(p2, "Capítulo 3.cbz", b"claude3")
+    reg = pipeline.ler_registro(p2)
+    for n in ("Capítulo 2.cbz", "Capítulo 3.cbz"):
+        reg["arquivos"][n] = {"cap": float(n.split()[1][:-4]), "tamanho": os.path.getsize(os.path.join(p2, n))}
+    pipeline.gravar_registro(p2, reg)
+    # Telegram postou o 2 com outro nome e sobrescreveu o 3 (tamanho diferente)
+    cbz(p2, "Cap 02 - Telegram.cbz", b"telegram")
+    cbz(p2, "Capítulo 3.cbz", b"telegram-3-maior")
+    removidos = pipeline.limpar_apos_telegram(p2)
+    check(not os.path.exists(os.path.join(p2, "Capítulo 2.cbz")), "o do Claude sai quando o Telegram tem o mesmo capítulo")
+    check(os.path.exists(os.path.join(p2, "Cap 02 - Telegram.cbz")), "o do Telegram fica")
+    check(os.path.exists(os.path.join(p2, "Capítulo 3.cbz")), "sobrescrito pelo Telegram continua lá")
+    check(pipeline.ler_registro(p2)["arquivos"] == {}, "registro esvaziado")
+    check(sorted(removidos) == ["Capítulo 2.cbz", "Capítulo 3.cbz"], "lista dos trocados")
+
+    print("detecção e diagramação (imagem sintética)")
+    import cv2
+    Q = np.full((900, 900, 3), 120, np.uint8)
+    cv2.ellipse(Q, (450, 300), (260, 150), 0, 0, 360, (255, 255, 255), -1)
+    cv2.ellipse(Q, (450, 300), (260, 150), 0, 0, 360, (0, 0, 0), 4)
+    cv2.putText(Q, "HELLO THERE", (300, 290), cv2.FONT_HERSHEY_SIMPLEX, 1.1, (0, 0, 0), 3)
+    cv2.putText(Q, "FRIEND", (370, 322), cv2.FONT_HERSHEY_SIMPLEX, 1.1, (0, 0, 0), 3)
+    blocos = deteccao.detectar_blocos(Q)
+    check(len(blocos) == 1, f"acha 1 bloco no balão ({len(blocos)})")
+    if blocos:
+        log = diagramacao.diagramar(Q, blocos, {0: ("OLÁ, AMIGO", "n")})
+        check(log and "px" in log[0], f"escreve o português ({log})")
+        folhas = deteccao.folhas_de_leitura(Q, blocos, tmp)
+        check(len(folhas) == 1 and os.path.exists(folhas[0]), "gera a folha de leitura")
+finally:
+    shutil.rmtree(tmp, ignore_errors=True)
+
+print()
+if falhas:
+    print(f"{len(falhas)} FALHA(S)")
+    sys.exit(1)
+print("tudo certo")

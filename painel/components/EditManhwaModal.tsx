@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { AlertTriangle, Bot, Loader2, Search, X } from 'lucide-react'
 import { api, coverSrc, isTelegramLink } from '@/lib/api'
 import { ANDAMENTO_LABEL, FONTE_STATUS_LABEL, Manhwa, Saude, Status, TopicInfo } from '@/lib/types'
@@ -32,6 +32,21 @@ export default function EditManhwaModal({ manhwa, saude, onClose, onSaved }: Pro
     const [ia, setIa] = useState<Saude | undefined>(saude)
     const [iaRodando, setIaRodando] = useState(false)
     const [iaErro, setIaErro] = useState<string | null>(null)
+    const [trad, setTrad] = useState<{ forcar_asura: boolean; asura_slug: string | null; ultimo_msg: string | null } | null>(null)
+    const [forcarAsura, setForcarAsura] = useState(false)
+    const [slug, setSlug] = useState('')
+
+    useEffect(() => {
+        if (!manhwa) return
+        api<any[]>('/api/traducao').then(linhas => {
+            const t = linhas.find(l => l.manhwa_id === manhwa.id)
+            if (t) {
+                setTrad(t)
+                setForcarAsura(!!t.forcar_asura)
+                setSlug(t.asura_slug ?? '')
+            }
+        }).catch(() => { /* sem a rota: segue sem a seção preenchida */ })
+    }, [manhwa])
 
     const pesquisarIa = async () => {
         if (!manhwa) return
@@ -89,6 +104,13 @@ export default function EditManhwaModal({ manhwa, saude, onClose, onSaved }: Pro
                 // e troca só o que se edita aqui.
                 const atual = await api<Manhwa>(`/api/manhwas/${manhwa.id}`)
                 await api(`/api/manhwas/${manhwa.id}`, { method: 'PUT', body: { ...atual, ...editado } })
+                const slugMudou = slug.trim() !== (trad?.asura_slug ?? '')
+                if (forcarAsura !== !!trad?.forcar_asura || slugMudou) {
+                    await api(`/api/traducao/${manhwa.id}`, {
+                        method: 'PUT',
+                        body: { forcar_asura: forcarAsura, ...(slugMudou ? { asura_slug: slug.trim() } : {}) },
+                    })
+                }
             } else {
                 await api('/api/manhwas', { method: 'POST', body: { ...editado, current_chapter: 0 } })
             }
@@ -191,6 +213,25 @@ export default function EditManhwaModal({ manhwa, saude, onClose, onSaved }: Pro
                                 </div>
                             )}
                             {iaErro && <p className="text-red-400">{iaErro}</p>}
+                        </div>
+                    )}
+
+                    {manhwa && (
+                        <div className="text-xs bg-background-dark border border-gray-800 rounded-lg p-3 space-y-2">
+                            <span className="font-medium text-gray-200">Tradução automática (Asura → PT-BR, com o Claude)</span>
+                            <p className="text-gray-500">
+                                Roda depois do Sincronizar quando o Telegram fica mais de 30 dias sem capítulo novo. Se o Telegram
+                                postar o mesmo capítulo depois, o dele substitui o traduzido.
+                            </p>
+                            <label className="flex items-center gap-2 text-gray-300">
+                                <input type="checkbox" className="w-4 h-4" checked={forcarAsura} onChange={e => setForcarAsura(e.target.checked)} />
+                                <span>Forçar: fonte só a tradução da Asura (não baixa mais do Telegram)</span>
+                            </label>
+                            <label className="block text-gray-400 space-y-1">
+                                <span>Obra na Asura (slug ou link; vazio = procura sozinho)</span>
+                                <input className="input" placeholder="https://asurascans.com/comics/…" value={slug} onChange={e => setSlug(e.target.value)} />
+                            </label>
+                            {trad?.ultimo_msg && <p className="text-gray-400">Última rodada: {trad.ultimo_msg}</p>}
                         </div>
                     )}
 

@@ -1,0 +1,73 @@
+'use client'
+
+import { useEffect, useState } from 'react'
+import { Languages, Loader2 } from 'lucide-react'
+import { api } from '@/lib/api'
+
+/** Tradução automática Asura → PT-BR (roda no fim do Sincronizar). */
+export default function TraducaoSection() {
+    const [estado, setEstado] = useState<any>(null)
+    const [erro, setErro] = useState<string | null>(null)
+
+    const carregar = () => api('/api/traducao/status').then(setEstado).catch(e => setErro(e.message))
+
+    useEffect(() => {
+        carregar()
+        const t = setInterval(carregar, 5000)
+        return () => clearInterval(t)
+    }, [])
+
+    const iniciar = async () => {
+        setErro(null)
+        try {
+            await api('/api/traducao/iniciar', { method: 'POST', body: {} })
+            carregar()
+        } catch (e: any) {
+            setErro(e.message)
+        }
+    }
+
+    const rodando = !!estado?.rodando
+    return (
+        <section className="card space-y-3">
+            <div>
+                <h2 className="font-semibold text-lg">Tradução automática (Asura)</h2>
+                <p className="text-xs text-gray-400">
+                    Manhwas com download ligado e sem capítulo novo no Telegram há mais de 30 dias (ou com &quot;forçar Asura&quot;
+                    na edição): baixa o capítulo em inglês da Asura, traduz com o Claude e diagrama no padrão da Verdinha.
+                    O Telegram tem preferência e substitui quando postar.
+                </p>
+            </div>
+            <button className="btn-blue" disabled={rodando} onClick={iniciar}>
+                {rodando ? <Loader2 size={16} className="animate-spin" /> : <Languages size={16} />} Traduzir agora
+            </button>
+            {erro && <p className="text-sm text-red-400">{erro}</p>}
+            {estado && (estado.rodando || estado.mensagem) && (
+                <div className="text-sm space-y-2">
+                    {rodando ? (
+                        <p className="text-blue-300">
+                            {estado.manhwa_atual ? <>Traduzindo <b>{estado.manhwa_atual}</b>{estado.capitulo_atual ? ` cap. ${estado.capitulo_atual}` : ''} — {estado.passo}</> : estado.fase}
+                            {' '}({estado.traduzidos.length} prontos de {estado.manhwas} manhwas na fila)
+                        </p>
+                    ) : (
+                        <p className="text-gray-300">{estado.mensagem}</p>
+                    )}
+                    {estado.bloqueio && <p className="text-amber-400">{estado.bloqueio}</p>}
+                    {estado.traduzidos.length > 0 && (
+                        <ul className="text-xs text-gray-400 max-h-60 overflow-y-auto space-y-0.5">
+                            {estado.traduzidos.map((t: any, i: number) => <li key={i}>✓ {t.title} — {t.arquivo} ({t.falas} falas)</li>)}
+                        </ul>
+                    )}
+                    {estado.erros.length > 0 && (
+                        <ul className="text-xs text-red-300 space-y-0.5">
+                            {estado.erros.map((e: any, i: number) => <li key={i}>{e.title}{e.cap ? ` cap. ${e.cap}` : ''}: {e.erro}</li>)}
+                        </ul>
+                    )}
+                    {estado.pulados.length > 0 && (
+                        <p className="text-xs text-gray-500">Sem a obra na Asura: {estado.pulados.map((p: any) => p.title).join(', ')}</p>
+                    )}
+                </div>
+            )}
+        </section>
+    )
+}

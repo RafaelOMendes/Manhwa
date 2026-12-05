@@ -107,3 +107,34 @@ class ChapterProgress(Base):
     filename = Column(String(255), index=True, nullable=False)
     scroll_position = Column(Integer, default=0, nullable=False)
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
+
+
+class ManhwaTraducao(Base):
+    """Tradução automática (Claude) a partir da Asura Scans em inglês.
+
+    Tabela própria (o `create_all` do startup cria tabela nova, mas não altera
+    tabela existente)."""
+
+    __tablename__ = "manhwa_traducao"
+
+    manhwa_id = Column(Integer, primary_key=True, autoincrement=False)
+    # forçar: só a tradução da Asura (não baixa mais do Telegram)
+    forcar_asura = Column(Boolean, nullable=False, default=False)
+    # slug da obra na Asura ("" = procurado e não achado; None = nunca procurado)
+    asura_slug = Column(String(255), nullable=True)
+    slug_checado_at = Column(DateTime(timezone=True), nullable=True)
+    ultimo_status = Column(String(30), nullable=True)
+    ultimo_msg = Column(Text, nullable=True)
+    atualizado_at = Column(DateTime(timezone=True), nullable=True)
+
+    def to_dict(self):
+        iso = lambda d: d.isoformat() if d else None
+        return {
+            "manhwa_id": self.manhwa_id,
+            "forcar_asura": bool(self.forcar_asura),
+            "asura_slug": self.asura_slug,
+            "slug_checado_at": iso(self.slug_checado_at),
+            "ultimo_status": self.ultimo_status,
+            "ultimo_msg": self.ultimo_msg,
+            "atualizado_at": iso(self.atualizado_at),
+        }
