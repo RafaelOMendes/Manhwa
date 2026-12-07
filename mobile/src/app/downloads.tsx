@@ -585,12 +585,13 @@ export default function Downloads() {
         );
     };
 
-    // Acordeão "Não iniciados": fechado por padrão, cada um baixado só pelo
-    // botão individual (nada aqui entra no "Baixar tudo").
+    // Acordeão "Não iniciados" (logo abaixo do "Baixar tudo", antes da lista):
+    // fechado por padrão, cada um baixado só pelo botão individual (nada aqui
+    // entra no "Baixar tudo").
     const renderNotStarted = () => {
         if (notStartedRows.length === 0) return null;
         return (
-            <View className="mt-2">
+            <View className="mb-2">
                 <TouchableOpacity
                     onPress={() => setShowNotStarted(v => !v)}
                     activeOpacity={0.7}
@@ -628,8 +629,7 @@ export default function Downloads() {
             <FlatList
                 data={mainRows}
                 keyExtractor={item => item.manhwa.id.toString()}
-                ListHeaderComponent={renderHeader}
-                ListFooterComponent={renderNotStarted}
+                ListHeaderComponent={() => <>{renderHeader()}{renderNotStarted()}</>}
                 renderItem={renderItem}
                 contentContainerStyle={{ paddingTop: 8, paddingBottom: 40 }}
                 ListEmptyComponent={() =>

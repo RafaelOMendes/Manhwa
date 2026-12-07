@@ -4,6 +4,10 @@ Versões entregues via `eas update` (branch `preview`). Bumpar `APP_VERSION` em
 `src/lib/version.ts` a cada entrega (NÃO mexer no `expo.version` do `app.json`
 — ver `AGENTS.md`).
 
+## 1.7.1
+
+- Downloads: o acordeão "Não iniciados" fica logo abaixo do botão **Baixar tudo**, antes da lista.
+
 ## 1.7.0
 
 - Downloads: manhwas **não iniciados** (nada no celular e 0 capítulos lidos) ficam num acordeão separado,

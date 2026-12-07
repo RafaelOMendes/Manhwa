@@ -38,7 +38,7 @@ serve a lista, os arquivos `.cbz` e o progresso (`current_chapter`).
 ## Telas / rotas (`src/app`)
 - `index.tsx` — home (grid de manhwas, filtros). FAB de download abre menu **Sincronizar** / **Ver downloads** (animação só no submenu, via `Animated` nativo). FAB de adicionar.
 - `downloads.tsx` — gerência de downloads: armazenamento usado, "falta baixar" (toque alterna caps/MB), Baixar tudo, download individual, barra de progresso ao vivo, remover (apaga só arquivos locais). Carrega pesado via `InteractionManager.runAfterInteractions` (abre instantâneo).
-  Manhwa **não iniciado** (0 capítulos no aparelho E 0 lidos, `isNotStarted`) fica no acordeão "Não iniciados" (rodapé da lista): fora do "Baixar tudo" e dos totais; só baixa pelo botão individual (v1.7.0).
+  Manhwa **não iniciado** (0 capítulos no aparelho E 0 lidos, `isNotStarted`) fica no acordeão "Não iniciados" (logo abaixo do "Baixar tudo", antes da lista): fora do "Baixar tudo" e dos totais; só baixa pelo botão individual (v1.7.0).
 - `_layout.tsx` — Stack + `<ReaderHost/>` na raiz + side-effect import do `background-download`.
 
 ## Leitor (`src/components/CbzReader.tsx` + `src/lib/reader-store.ts` + `ReaderHost.tsx`)
