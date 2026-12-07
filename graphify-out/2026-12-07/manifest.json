@@ -30,9 +30,9 @@
     "semantic_hash": "7ef9f5edc693e896e11c7238d0f973ce"
   },
   "backend/main.py": {
-    "mtime": 1796456368.6026018,
-    "seen": 1796456431.7711425,
-    "ast_hash": "59e53b641c224801002e0392eaad642b",
+    "mtime": 1796666901.9847984,
+    "seen": 1796666988.3677146,
+    "ast_hash": "17c9ae4910159666f83cd262479078d0",
     "semantic_hash": ""
   },
   "backend/models.py": {
@@ -975,6 +975,12 @@
     "mtime": 1796456069.1224506,
     "seen": 1796456431.7711425,
     "ast_hash": "b3588dd82dfd872dc7f2be0c5a3529af",
+    "semantic_hash": ""
+  },
+  "backend/test_reabrir_completo.py": {
+    "mtime": 1796666956.2108076,
+    "seen": 1796666988.3677146,
+    "ast_hash": "361f686f957f8f1dc3faf2581a1500de",
     "semantic_hash": ""
   },
   "frontend/package-lock.json": {

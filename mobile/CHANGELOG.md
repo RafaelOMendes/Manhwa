@@ -4,6 +4,12 @@ Versões entregues via `eas update` (branch `preview`). Bumpar `APP_VERSION` em
 `src/lib/version.ts` a cada entrega (NÃO mexer no `expo.version` do `app.json`
 — ver `AGENTS.md`).
 
+## 1.7.0
+
+- Downloads: manhwas **não iniciados** (nada no celular e 0 capítulos lidos) ficam num acordeão separado,
+  "Não iniciados", fechado por padrão. Eles não entram no **Baixar tudo** nem no **Falta baixar**: baixe
+  cada um pelo botão individual quando quiser. Depois do primeiro capítulo baixado, ele vai pra lista principal.
+
 ## 1.6.2
 
 - Rótulos novos no card: **Hiato** (amarelo) e **Cancelado** (cinza), além de Em Curso e Finalizado. Eles vêm

@@ -32,6 +32,8 @@ interface RowInfo {
     downloadedChapters: number;
     pendingCount: number;
     pendingMB: number;
+    /** Capítulos que o servidor (ou o aparelho) já conta como lidos. */
+    readCount: number;
     /** false quando /files falhou (offline) — "falta" fica desconhecido. */
     filesLoaded: boolean;
     /** Cover local (file://) com fallback pro servidor. Resolvida aqui e não no
@@ -60,6 +62,17 @@ async function poolMap<T, R>(items: T[], limit: number, fn: (item: T) => Promise
     return results;
 }
 
+/**
+ * "Não iniciado": nada no aparelho e nenhum capítulo lido. Fica numa seção à
+ * parte (acordeão), fora do "Baixar tudo" e do "Falta baixar" — o usuário
+ * decide quando baixar. Ao baixar o primeiro capítulo (ou ler um), passa a ser
+ * um manhwa normal da lista. Quem já leu algo e só não tem nada em disco (o
+ * cache de lidos expirou) continua na lista principal.
+ */
+function isNotStarted(r: RowInfo): boolean {
+    return r.downloadedChapters === 0 && r.readCount === 0;
+}
+
 function resolveCoverUri(m: Manhwa): string | null {
     const local = getLocalCoverUri(m.id);
     if (local) return local;
@@ -77,6 +90,7 @@ async function buildRow(m: Manhwa): Promise<RowInfo> {
 
     let pendingCount = 0;
     let pendingMB = 0;
+    let readCount = 0;
     let filesLoaded = false;
 
     // Um capítulo conta como "lido" se está no set local, se o servidor diz que
@@ -86,6 +100,7 @@ async function buildRow(m: Manhwa): Promise<RowInfo> {
     const tally = (files: { name: string; size_mb?: number; read?: boolean }[], currentChapter: number) => {
         files.forEach((f, i) => {
             const isRead = readSet.has(f.name) || f.read === true || i < currentChapter;
+            if (isRead) readCount++;
             if (!isRead && !localSet.has(f.name)) {
                 pendingCount++;
                 pendingMB += f.size_mb ?? 0;
@@ -108,6 +123,8 @@ async function buildRow(m: Manhwa): Promise<RowInfo> {
             filesLoaded = true;
         }
     }
+    // Sem lista de arquivos (offline sem snapshot): o current_chapter ainda diz se já leu algo.
+    if (!filesLoaded && (m.current_chapter ?? 0) > 0) readCount = m.current_chapter ?? 0;
 
     return {
         manhwa: m,
@@ -115,6 +132,7 @@ async function buildRow(m: Manhwa): Promise<RowInfo> {
         downloadedChapters: localSet.size,
         pendingCount,
         pendingMB,
+        readCount,
         filesLoaded,
         coverUri: resolveCoverUri(m),
     };
@@ -132,6 +150,7 @@ export default function Downloads() {
     const [expandedIds, setExpandedIds] = useState<Set<number>>(new Set());
     const [chapterDetails, setChapterDetails] = useState<Record<number, LocalChapterDetail[]>>({});
     const [chapterLoading, setChapterLoading] = useState<Record<number, boolean>>({});
+    const [showNotStarted, setShowNotStarted] = useState(false);
 
     const anyDownloading = Object.values(progress).some(p => p.status === 'downloading');
 
@@ -239,14 +258,19 @@ export default function Downloads() {
         startWithDataWarning([m], row?.pendingMB ?? 0);
     }, [rows, startWithDataWarning]);
 
+    // Lista principal x "Não iniciados" (ver isNotStarted). Totais e "Baixar
+    // tudo" só olham a principal.
+    const mainRows = useMemo(() => rows.filter(r => !isNotStarted(r)), [rows]);
+    const notStartedRows = useMemo(() => rows.filter(isNotStarted), [rows]);
+
     const handleDownloadAll = useCallback(() => {
-        const pendingRows = rows.filter(r => r.pendingCount > 0);
+        const pendingRows = mainRows.filter(r => r.pendingCount > 0);
         if (pendingRows.length === 0) return;
         startWithDataWarning(
             pendingRows.map(r => r.manhwa),
             pendingRows.reduce((sum, r) => sum + (r.pendingMB ?? 0), 0),
         );
-    }, [rows, startWithDataWarning]);
+    }, [mainRows, startWithDataWarning]);
 
     const handleStop = useCallback(async () => {
         await stopBackgroundDownload();
@@ -325,9 +349,9 @@ export default function Downloads() {
         );
     }, [refreshRow]);
 
-    const totalPendingCount = rows.reduce((s, r) => s + r.pendingCount, 0);
-    const totalPendingMB = rows.reduce((s, r) => s + r.pendingMB, 0);
-    const anyUnknown = rows.some(r => !r.filesLoaded);
+    const totalPendingCount = mainRows.reduce((s, r) => s + r.pendingCount, 0);
+    const totalPendingMB = mainRows.reduce((s, r) => s + r.pendingMB, 0);
+    const anyUnknown = mainRows.some(r => !r.filesLoaded);
 
     const toggleUnit = () => setUnit(u => (u === 'chapters' ? 'mb' : 'chapters'));
 
@@ -461,6 +485,10 @@ export default function Downloads() {
                         <Text className="text-[11px] mt-0.5 text-gray-500">
                             {!item.filesLoaded
                                 ? 'pendências indisponíveis (offline)'
+                                : isNotStarted(item)
+                                ? (item.pendingCount === 0
+                                    ? 'nenhum capítulo no servidor'
+                                    : `não iniciado · ${item.pendingCount} cap. disponíveis`)
                                 : item.pendingCount === 0
                                 ? 'em dia'
                                 : `falta ${item.pendingCount} cap. · ${item.pendingMB.toFixed(1)} MB`}
@@ -557,6 +585,36 @@ export default function Downloads() {
         );
     };
 
+    // Acordeão "Não iniciados": fechado por padrão, cada um baixado só pelo
+    // botão individual (nada aqui entra no "Baixar tudo").
+    const renderNotStarted = () => {
+        if (notStartedRows.length === 0) return null;
+        return (
+            <View className="mt-2">
+                <TouchableOpacity
+                    onPress={() => setShowNotStarted(v => !v)}
+                    activeOpacity={0.7}
+                    className="mx-4 mb-3 flex-row items-center justify-between px-3 py-3 rounded-xl border border-gray-800 bg-[#1f1c1c]"
+                >
+                    <View className="flex-1 pr-2">
+                        <Text className="text-sm font-semibold text-white">
+                            Não iniciados ({notStartedRows.length})
+                        </Text>
+                        <Text className="text-[11px] text-gray-500 mt-0.5">
+                            Nada baixado nem lido. Fora do "Baixar tudo": baixe um quando quiser.
+                        </Text>
+                    </View>
+                    {showNotStarted
+                        ? <ChevronUp size={18} color="#9ca3af" />
+                        : <ChevronDown size={18} color="#9ca3af" />}
+                </TouchableOpacity>
+                {showNotStarted && notStartedRows.map(item => (
+                    <React.Fragment key={item.manhwa.id}>{renderItem({ item })}</React.Fragment>
+                ))}
+            </View>
+        );
+    };
+
     return (
         <SafeAreaView className="flex-1 bg-[#262525]">
             {/* Top bar */}
@@ -568,9 +626,10 @@ export default function Downloads() {
             </View>
 
             <FlatList
-                data={rows}
+                data={mainRows}
                 keyExtractor={item => item.manhwa.id.toString()}
                 ListHeaderComponent={renderHeader}
+                ListFooterComponent={renderNotStarted}
                 renderItem={renderItem}
                 contentContainerStyle={{ paddingTop: 8, paddingBottom: 40 }}
                 ListEmptyComponent={() =>
