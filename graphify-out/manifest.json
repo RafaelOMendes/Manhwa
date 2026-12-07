@@ -983,6 +983,12 @@
     "ast_hash": "361f686f957f8f1dc3faf2581a1500de",
     "semantic_hash": ""
   },
+  "backend/traducao/ia_local.py": {
+    "mtime": 1796672341.061931,
+    "seen": 1796673845.5399697,
+    "ast_hash": "1650468763a7745e780d2e366bad9a67",
+    "semantic_hash": ""
+  },
   "frontend/package-lock.json": {
     "mtime": 1792716328.9275959,
     "seen": 1793296517.7324376,

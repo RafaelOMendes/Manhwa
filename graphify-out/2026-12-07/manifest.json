@@ -174,9 +174,9 @@
     "semantic_hash": ""
   },
   "mobile/src/app/downloads.tsx": {
-    "mtime": 1794355612.6687686,
-    "seen": 1794355673.4548097,
-    "ast_hash": "7eb202352e8a1e572e0d1fbe0fe57568",
+    "mtime": 1796668017.6237788,
+    "seen": 1796668051.515598,
+    "ast_hash": "3b9c4ed99ac205303ef47ea3fb34eea4",
     "semantic_hash": ""
   },
   "mobile/src/app/index.tsx": {
@@ -270,9 +270,9 @@
     "semantic_hash": ""
   },
   "mobile/src/lib/version.ts": {
-    "mtime": 1795483670.907759,
-    "seen": 1795483882.6671422,
-    "ast_hash": "d54c3514eaf297446a39a9c0121c052c",
+    "mtime": 1796668017.6257794,
+    "seen": 1796668051.515598,
+    "ast_hash": "68860b53a483d6443736aee1198ca3df",
     "semantic_hash": ""
   },
   "mobile/src/nativewind-env.d.ts": {
@@ -336,15 +336,15 @@
     "semantic_hash": ""
   },
   "mobile/AGENTS.md": {
-    "mtime": 1794357343.6879766,
-    "seen": 1794357375.0142424,
-    "ast_hash": "a71ffa2d2722edd6062f8b9ca1f9519a",
+    "mtime": 1796668017.6247795,
+    "seen": 1796668051.515598,
+    "ast_hash": "1c8c79fe543366cf38319cb0de338c1d",
     "semantic_hash": ""
   },
   "mobile/CHANGELOG.md": {
-    "mtime": 1795483670.905759,
-    "seen": 1795483882.6671422,
-    "ast_hash": "1a5133328e0cad7aabff5c47f51c56fb",
+    "mtime": 1796668017.6257794,
+    "seen": 1796668051.515598,
+    "ast_hash": "668a8225e3033bdcbda884dbc8eae9cf",
     "semantic_hash": ""
   },
   "mobile/CLAUDE.md": {
