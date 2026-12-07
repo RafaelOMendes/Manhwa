@@ -198,6 +198,8 @@ class SyncResponse(BaseModel):
     total_skipped: int = 0
     total_errors: int = 0
     manhwas_processed: int = 0
+    # mudanças reading ↔ completed no fim do sync (ver _reconciliar_status)
+    status_alterados: List[dict] = []
 
 
 import asyncio
@@ -1027,6 +1029,89 @@ async def _persist_sync_updates(pending_updates: dict) -> int:
     raise ultima_excecao
 
 
+# Rótulos de `andamento` em que a obra pode ficar como "completed": não sai
+# capítulo novo tão cedo. Em "andamento" (ou vazio) o manhwa ainda vai receber
+# capítulo, então não faz sentido estar na aba Completos.
+ANDAMENTOS_COMPLETAVEIS = ("finalizado", "cancelado", "hiato")
+
+
+async def _capitulos_nao_lidos(session: AsyncSession, manhwa: ManhwaModel) -> Optional[int]:
+    """Quantos .cbz em disco ainda não foram lidos (regra de `read` da GET /files).
+    None quando não há nenhum .cbz em disco (nada a concluir)."""
+    download_dir = await asyncio.to_thread(_pasta_do_manhwa, manhwa.title)
+    files = await _list_cbz_files_async(download_dir)
+    if not files:
+        return None
+    r = await session.execute(
+        select(ChapterProgress.filename).where(ChapterProgress.manhwa_id == manhwa.id)
+    )
+    _preencher_lidos(files, set(r.scalars().all()), manhwa.current_chapter or 0)
+    return sum(1 for f in files if not f["read"])
+
+
+async def _reconciliar_status(session: AsyncSession) -> List[dict]:
+    """Ajusta reading ↔ completed no fim do Sincronizar (disco já atualizado).
+
+    - "completed" → "reading" quando o `andamento` não é finalizado/cancelado/
+      hiato (obra ainda em curso) ou sobrou capítulo em disco sem ler.
+    - "reading" → "completed" quando o `andamento` é "finalizado" e todos os
+      capítulos em disco foram lidos.
+    "plan_to_read" não é tocado. Só altera, não commita; devolve
+    [{id, title, de, para, motivo}].
+    """
+    result = await session.execute(
+        select(ManhwaModel).where(ManhwaModel.status.in_(("completed", "reading")))
+    )
+    mudancas = []
+    for manhwa in result.scalars().all():
+        andamento = manhwa.andamento or "andamento"
+        novo, motivo = None, None
+        if manhwa.status == "completed":
+            if andamento not in ANDAMENTOS_COMPLETAVEIS:
+                novo, motivo = "reading", f"andamento '{andamento}'"
+            else:
+                nao_lidos = await _capitulos_nao_lidos(session, manhwa)
+                if nao_lidos:
+                    novo, motivo = "reading", f"{nao_lidos} capítulo(s) não lido(s)"
+        elif andamento == "finalizado":
+            if await _capitulos_nao_lidos(session, manhwa) == 0:
+                novo, motivo = "completed", "finalizado e todos os capítulos lidos"
+        if novo:
+            print(f"   📖 {manhwa.title}: {manhwa.status} → {novo} ({motivo})")
+            mudancas.append({"id": manhwa.id, "title": manhwa.title,
+                             "de": manhwa.status, "para": novo, "motivo": motivo})
+            manhwa.status = novo
+    return mudancas
+
+
+async def _reconciliar_status_pos_sync() -> List[dict]:
+    """`_reconciliar_status` numa sessão nova (a do request está ociosa/morta
+    depois dos downloads — ver `_persist_sync_updates`). Falha aqui não derruba
+    a sincronização: só loga."""
+    try:
+        async with async_session_maker() as s:
+            mudancas = await _reconciliar_status(s)
+            if mudancas:
+                await s.commit()
+            print(f"📖 Status: {len(mudancas)} manhwa(s) mudaram entre Lendo e Completos.")
+            return mudancas
+    except Exception as exc:
+        print(f"⚠️  Falha ao reconciliar status: {exc}")
+        return []
+
+
+def _resumo_status(mudancas: List[dict]) -> str:
+    """Trecho da mensagem do sync: ' 2 voltaram pra Lendo, 1 foi pra Completos.'"""
+    lendo = sum(1 for m in mudancas if m["para"] == "reading")
+    completos = sum(1 for m in mudancas if m["para"] == "completed")
+    partes = []
+    if lendo:
+        partes.append(f"{lendo} voltaram pra Lendo")
+    if completos:
+        partes.append(f"{completos} foram pra Completos")
+    return f" {', '.join(partes)}." if partes else ""
+
+
 @app.post("/api/manhwas/download-all", response_model=SyncResponse, status_code=200)
 async def download_all_manhwas(db: AsyncSession = Depends(get_db)):
     """
@@ -1062,9 +1147,13 @@ async def download_all_manhwas(db: AsyncSession = Depends(get_db)):
     if not manhwas_to_download:
         print("⚠️  Nenhum manhwa elegível para sincronização.")
         print("=" * 60 + "\n")
+        await safe_rollback(db)
+        mudancas_status = await _reconciliar_status_pos_sync()
         resposta = {
             "success": True,
-            "message": "Nenhum manhwa com link do Telegram encontrado.",
+            "status_alterados": mudancas_status,
+            "message": "Nenhum manhwa com link do Telegram encontrado."
+                       + _resumo_status(mudancas_status),
             "results": [],
             "total_downloaded": 0,
             "total_skipped": 0,
@@ -1228,6 +1317,9 @@ async def download_all_manhwas(db: AsyncSession = Depends(get_db)):
         # numa conexão que ficou minutos ociosa e já está morta.
         await safe_rollback(db)
 
+        # Com o disco já atualizado: ajusta Lendo ↔ Completos (ver _reconciliar_status).
+        mudancas_status = await _reconciliar_status_pos_sync()
+
         total_elapsed = time.time() - sync_start
         print(f"\n{'=' * 60}")
         print(f"✅ SINCRONIZAÇÃO CONCLUÍDA")
@@ -1240,7 +1332,9 @@ async def download_all_manhwas(db: AsyncSession = Depends(get_db)):
 
         resposta = {
             "success": True,
-            "message": f"Sincronização concluída! {total_downloaded} baixados, {total_skipped} já existiam, {total_errors} erros.",
+            "message": f"Sincronização concluída! {total_downloaded} baixados, {total_skipped} já existiam, {total_errors} erros."
+                       + _resumo_status(mudancas_status),
+            "status_alterados": mudancas_status,
             "results": results_list,
             "total_downloaded": total_downloaded,
             "total_skipped": total_skipped,
