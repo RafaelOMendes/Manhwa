@@ -33,7 +33,31 @@ def _quebrar(palavras, fonte, maxw):
     return linhas
 
 
-def _layout(texto, fp, size, permitido, cx, cy, ls=1.24):
+# altura da maiúscula / tamanho da fonte, pra copiar o tamanho da letra original
+CAP = {FN: 0.86, FB: 0.94, FM: 0.97}
+ITALICO = 0.21  # inclinação aplicada quando o original é itálico
+
+
+def inclinacao(mask: np.ndarray) -> float:
+    """Inclinação das letras (0 = reta; negativo = itálico pra direita), achada pelo
+    cisalhamento que deixa as colunas da máscara mais "afiadas"."""
+    h, w = mask.shape
+    if h < 6 or w < 6 or mask.sum() < 30:
+        return 0.0
+    m = mask.astype(np.uint8)
+    pad = int(h * 0.5) + 2
+    m = np.pad(m, ((0, 0), (pad, pad)))
+    melhor = None
+    for k in np.arange(-0.5, 0.21, 0.025):
+        M = np.float32([[1, -k, k * h / 2], [0, 1, 0]])
+        prof = cv2.warpAffine(m, M, (m.shape[1], h)).sum(axis=0).astype(np.float64)
+        sc = (prof ** 2).sum()
+        if melhor is None or sc > melhor[0]:
+            melhor = (sc, float(k))
+    return melhor[1]
+
+
+def _layout(texto, fp, size, permitido, cx, cy, ls=1.24, proporcao=None, inc=0.0):
     fonte = ImageFont.truetype(fp, size)
     palavras = texto.split()
     if not palavras:
@@ -49,7 +73,9 @@ def _layout(texto, fp, size, permitido, cx, cy, ls=1.24):
         ok, caixas = True, []
         for ln in linhas:
             lw = fonte.getlength(ln)
-            x0, x1 = int(cx - lw / 2) - 3, int(cx + lw / 2) + 3
+            dx = inc * ((y + lh / 2) - cy)  # o cisalhamento do itálico empurra as linhas de cima pra direita
+            sobra = int(abs(inc) * lh / 2)
+            x0, x1 = int(cx + dx - lw / 2) - 3 - sobra, int(cx + dx + lw / 2) + 3 + sobra
             y0, y1 = y + int(size * 0.08), y + lh - int(size * 0.05)
             if (x0 < 0 or y0 < 0 or x1 >= permitido.shape[1] or y1 >= permitido.shape[0]
                     or not permitido[y0:y1, x0:x1].all()):
@@ -58,7 +84,11 @@ def _layout(texto, fp, size, permitido, cx, cy, ls=1.24):
             caixas.append((ln, cx - lw / 2, y))
             y += lh
         if ok:
-            sc = abs(bh - maxw * 0.8)
+            larg = max(fonte.getlength(ln) for ln, _, _ in caixas)
+            if proporcao:  # mesma forma do texto original (largura/altura)
+                sc = abs(np.log(larg / bh) - np.log(proporcao))
+            else:
+                sc = abs(bh - maxw * 0.8)
             if melhor is None or sc < melhor[0]:
                 melhor = (sc, caixas)
     return (fonte, melhor[1]) if melhor else None
@@ -120,10 +150,23 @@ def diagramar(Q: np.ndarray, blocos: List[list], itens: Dict[int, Tuple[str, str
         win[em == 1] = cor_bg
         gx0 = min(b[0] for b in meus); gy0 = min(b[1] for b in meus)
         gx1 = max(b[2] for b in meus); gy1 = max(b[3] for b in meus)
+        mg = glifo[gy0:gy1 + 1, gx0:gx1 + 1]
+        inc = inclinacao(mg)
+        italico = inc <= -0.15 and (len(meus) >= 6 or inc <= -0.3)
+        # letra que encosta no contorno do balão não vira "buraco": apaga o que
+        # sobrou com cor de letra dentro do balão, perto do texto
+        cor_txt = (win.min(axis=2) > 150) if escuro else (win.max(axis=2) < 120)
+        dI = cv2.distanceTransform(interior, cv2.DIST_L2, 5)
+        perto = np.zeros_like(interior, bool)
+        perto[max(0, gy0 - 18):gy1 + 18, max(0, gx0 - 22):gx1 + 22] = True
+        resto = cor_txt & (dI > 5) & perto
+        if resto.any():
+            win[cv2.dilate(resto.astype(np.uint8), np.ones((3, 3), np.uint8)).astype(bool) & (dI > 3)] = cor_bg
         alts = sorted(b[3] - b[1] for b in meus if (b[3] - b[1]) > 8)
         cap = alts[len(alts) // 2] if alts else 25
         trabalhos.append(dict(i=i, win=(wx0, wy0, wx1, wy1), interior=interior,
-                              gb=(wx0 + gx0, wy0 + gy0, wx0 + gx1, wy0 + gy1), cap=cap, escuro=escuro))
+                              gb=(wx0 + gx0, wy0 + gy0, wx0 + gx1, wy0 + gy1), cap=cap, escuro=escuro,
+                              italico=italico))
     # fase 2: escreve
     caixas = {t["i"]: t["gb"] for t in trabalhos}
     for t in trabalhos:
@@ -145,33 +188,43 @@ def diagramar(Q: np.ndarray, blocos: List[list], itens: Dict[int, Tuple[str, str
             a0, b0, a1, b1 = bb[0] - wx0, bb[1] - wy0, bb[2] - wx0, bb[3] - wy0
             permitido[max(0, b0 - 12):max(0, b1 + 12), max(0, a0 - 12):max(0, a1 + 12)] = False
         cx, cy = (gx0 + gx1) / 2, (gy0 + gy1) / 2
-        if st == "n":
-            fp, maxs = FN, 33
-        elif st == "g" or re.match(r"^\W*(\w)-", texto):
-            fp, maxs = FM, (90 if st == "g" else int(min(max(t["cap"] / 0.72, 36), 54)))
+        cap = t["cap"]
+        if st == "g" or (st == "s" and re.match(r"^\W*(\w)-", texto)):
+            fp, lim_ = FM, ((30, 95) if st == "g" else (26, 56))
+        elif st == "s":
+            fp, lim_ = FB, (18, 56)
         else:
-            fp, maxs = FB, int(min(max(t["cap"] / 0.72, 36), 54))
-        if st == "g":
-            maxs = int(min(max(t["cap"] / 0.6, 40), 95))
+            fp, lim_ = FN, (16, 40)
+        maxs = int(min(max(cap / CAP[fp] * 1.03, lim_[0]), lim_[1]))
+        inc = -ITALICO if t["italico"] else 0.0
+        prop = (gx1 - gx0 + 1) / max(1, gy1 - gy0 + 1)
         res = None
-        for size in range(maxs, 15, -1):
-            res = _layout(texto, fp, size, permitido, cx, cy)
+        for size in range(maxs, 13, -1):
+            res = _layout(texto, fp, size, permitido, cx, cy, proporcao=prop, inc=inc)
             if res:
                 break
         if not res and permitido.any():
             ys, xs = np.nonzero(permitido)
             for size in range(maxs, 12, -1):
-                res = _layout(texto, fp, size, permitido, xs.mean(), ys.mean())
+                res = _layout(texto, fp, size, permitido, xs.mean(), ys.mean(), inc=inc)
                 if res:
                     break
         if not res:
             log.append(f"{i}: NÃO COUBE")
             continue
         fonte, linhas = res
-        pil = Image.fromarray(win[:, :, ::-1].copy())
-        d = ImageDraw.Draw(pil)
+        cor = 255 if t["escuro"] else 0
+        camada = Image.new("L", (win.shape[1], win.shape[0]), 0)
+        d = ImageDraw.Draw(camada)
         for ln, x, y in linhas:
-            d.text((x, y), ln, font=fonte, fill=(255, 255, 255) if t["escuro"] else (0, 0, 0))
-        win[:] = np.array(pil)[:, :, ::-1]
-        log.append(f"{i}: {fonte.size}px {len(linhas)} linhas")
+            d.text((x, y), ln, font=fonte, fill=255)
+        alfa = np.array(camada)
+        if inc:  # itálico: cisalha em volta do centro do texto
+            ys = [y for _, _, y in linhas]
+            yc = (min(ys) + max(ys) + fonte.size * 1.24) / 2
+            M = np.float32([[1, inc, -inc * yc], [0, 1, 0]])
+            alfa = cv2.warpAffine(alfa, M, (alfa.shape[1], alfa.shape[0]), flags=cv2.INTER_LINEAR)
+        a = (alfa.astype(np.float32) / 255)[:, :, None]
+        win[:] = (win * (1 - a) + cor * a).astype(np.uint8)
+        log.append(f"{i}: {fonte.size}px {len(linhas)} linhas{' itálico' if inc else ''}")
     return log

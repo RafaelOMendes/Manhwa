@@ -12,7 +12,7 @@ resto do pipeline (diagramação, .cbz) não muda.
 
 Config (variáveis de ambiente):
   OLLAMA_URL                  (padrão http://127.0.0.1:11434)
-  TRADUCAO_LOCAL_VISAO        modelo de leitura   (padrão qwen3-vl:8b)
+  TRADUCAO_LOCAL_VISAO        modelo de leitura   (padrão gemma4:12b)
   TRADUCAO_LOCAL_TRADUTOR     modelo de tradução  (padrão gemma4:12b)
 """
 import base64
@@ -27,9 +27,9 @@ import cv2
 import numpy as np
 
 URL = os.environ.get("OLLAMA_URL", "http://127.0.0.1:11434")
-VISAO = os.environ.get("TRADUCAO_LOCAL_VISAO", "qwen3-vl:8b")
+VISAO = os.environ.get("TRADUCAO_LOCAL_VISAO", "gemma4:12b")
 TRADUTOR = os.environ.get("TRADUCAO_LOCAL_TRADUTOR", "gemma4:12b")
-LOTE = 30
+LOTE = 120  # o capítulo inteiro numa chamada: o modelo vê a cena toda
 
 
 def _chat(modelo: str, prompt: str, imagem: bytes = None, schema: dict = None,
@@ -76,10 +76,9 @@ SCHEMA_LEITURA = {
     "required": ["texto", "estilo"],
 }
 
-PROMPT_LEITURA = """This is a crop of a speech bubble / caption from an English manhwa (webtoon).
-Transcribe EXACTLY the English text in it, joining the lines with spaces (keep CAPS, "...", "?!", stutters like "W-WAIT").
-"estilo": "n" normal speech; "s" shouting / bold-italic; "g" HUGE letters or desperate/stuttering scream;
-"x" if it is NOT text to translate (no English text, Korean letters, watermark, scan credits, ads, only punctuation like "......" — then put that punctuation in "texto").
+PROMPT_LEITURA = """Crop of a speech bubble / caption from an English webtoon. Transcribe EXACTLY the English text you can see, joining lines with spaces (keep CAPS, "...", "?!", stutters).
+If there are no readable letters (only lines, speed lines, art, noise, Korean, watermark), answer texto "" and estilo "x". Never invent text.
+estilo: "n" normal speech; "s" shouting / bold lettering; "g" HUGE letters or desperate scream; "x" not text to translate (scan credits, ads, watermark).
 Answer only the JSON."""
 
 
@@ -94,9 +93,34 @@ def _recorte_png(Q: np.ndarray, bloco: list) -> bytes:
     return cv2.imencode(".png", c)[1].tobytes()
 
 
+def _medir(Q: np.ndarray, bloco: list):
+    """(altura mediana da letra, inclinação) do texto original do bloco."""
+    from .diagramacao import inclinacao
+    x0, y0, x1, y1, escuro = bloco[:5]
+    g = cv2.cvtColor(Q[y0:y1 + 1, x0:x1 + 1], cv2.COLOR_BGR2GRAY)
+    m = ((g > 160) if escuro else (g < 90)).astype(np.uint8)
+    _, _, st, _ = cv2.connectedComponentsWithStats(m, 8)
+    hs = sorted(h for h in st[1:, 3] if h > 8)
+    return (hs[len(hs) // 2] if hs else 0), inclinacao(m), len(hs)
+
+
+def _estilo_pelos_pixels(Q, bloco, estilo_modelo, caps) -> str:
+    """O modelo erra muito o estilo; a letra original diz melhor: itálico vira
+    "s" (negrito-itálico, como a scan faz), letra gigante "g"."""
+    cap, inc, n = _medir(Q, bloco)
+    med = caps or 28
+    if cap >= 1.6 * med and estilo_modelo in ("g", "s"):
+        return "g"
+    if inc <= -0.15 and (n >= 6 or inc <= -0.3):
+        return "s"
+    return "n"
+
+
 def ler_falas(Q: np.ndarray, blocos: List[list], modelo: str = None, progresso=None) -> Dict[int, dict]:
     modelo = modelo or VISAO
     saida = {}
+    alturas = sorted(c for c, _, n in (_medir(Q, b) for b in blocos) if c and n >= 6)
+    caps = alturas[len(alturas) // 2] if alturas else 0
     for i, b in enumerate(blocos):
         try:
             out = _json(_chat(modelo, PROMPT_LEITURA, _recorte_png(Q, b), SCHEMA_LEITURA, 0.0,
@@ -105,7 +129,11 @@ def ler_falas(Q: np.ndarray, blocos: List[list], modelo: str = None, progresso=N
             out = {"texto": "", "estilo": "x", "erro": str(exc)[:200]}
         texto = " ".join(str(out.get("texto") or "").split())
         estilo = out.get("estilo") if out.get("estilo") in ("n", "s", "g", "x") else "n"
-        saida[i] = {"en": texto, "estilo": estilo if texto else "x"}
+        if not texto or estilo == "x" or not any(c.isalpha() for c in texto):
+            estilo = "x"
+        else:
+            estilo = _estilo_pelos_pixels(Q, b, estilo, caps)
+        saida[i] = {"en": texto, "estilo": estilo}
         if progresso and i % 10 == 0:
             progresso(f"lendo falas {i + 1}/{len(blocos)}")
     return saida
@@ -121,15 +149,25 @@ SCHEMA_TRAD = {
     "required": ["itens"],
 }
 
-PROMPT_TRAD = """Você é tradutor de manhwa (scanlation) do inglês para o português do Brasil.
+PROMPT_TRAD = """Você é o tradutor de uma scan brasileira de manhwa, traduzindo do inglês para o português do Brasil.
 Obra: {titulo} — capítulo {capitulo}.
 {contexto}
-Traduza CADA fala abaixo (formato "id: texto em inglês", na ordem de leitura) para português do Brasil natural,
-como uma scan brasileira faria: com sentido, gírias leves quando couber, nunca tradução literal palavra por palavra.
-- Use MAIÚSCULAS (como o original). Mantenha reticências, "?!" e gagueira ("E-ESPERA").
-- Onomatopeias em inglês viram as brasileiras ("UGH" → "ARGH").
-- Nomes próprios: mantenha a grafia do inglês, salvo o glossário. Técnicas e títulos: use o termo das scans brasileiras.
-- Falas vizinhas são da mesma cena: use-as para entender quem fala e o tom; uma fala pode continuar na seguinte.
+Abaixo está o capítulo INTEIRO, fala por fala, na ordem de leitura (formato "id: texto"). Primeiro leia tudo para
+entender a cena, quem fala com quem e o tom; depois traduza cada fala.
+
+Como uma boa scan brasileira traduz:
+- Pelo SENTIDO, nunca palavra por palavra. Reescreva como um brasileiro falaria naquela situação.
+  "OPEN THE WINDOW." → "ABRE A JANELA."; "I KNEW SOMETHING WAS OFF." → "EU SABIA QUE TINHA ALGO ERRADO."; "OH MY..." → "MINHA NOSSA...";
+  "WHAT THE HELL?!" → "QUE DIABOS?!"; "LET'S GO." → "BORA."; "I SEE." → "ENTENDI."; "IS THAT SO?" → "É MESMO?"; "DAMN IT!" → "DROGA!".
+- Português falado e natural: "TÁ", "PRA", "A GENTE", "NÉ" quando o personagem é informal; formal só para sistema,
+  narração e personagens formais. Palavrões fortes viram palavrões brasileiros.
+- Frases curtas, do tamanho do original (o texto precisa caber no mesmo balão).
+- MAIÚSCULAS como o original. Mantenha "...", "?!", "~" e gagueira ("E-ESPERA").
+- Onomatopeias e gemidos viram os brasileiros ("UGH" → "ARGH", "SNIFF" → "SNIF", "HUH?" → "HÃ?").
+- Uma fala pode continuar na seguinte (frase quebrada em dois balões): traduza as duas como uma frase só, dividida no mesmo ponto.
+- O inglês veio de leitura automática e pode ter letras trocadas ("MLURIM" = MURIM, "RICH" no meio de uma cena com LICH = LICH):
+  corrija pelo contexto e pelo glossário.
+- Nomes próprios: grafia do inglês, salvo o glossário. Técnicas, títulos e termos de murim/RPG: o termo que as scans brasileiras usam.
 - Devolva um item para CADA id, com o mesmo id.
 {anteriores}
 FALAS:
@@ -175,7 +213,7 @@ def traduzir_falas(falas: Dict[int, dict], titulo: str, capitulo: str, glossario
                                     anteriores=anteriores,
                                     falas="\n".join(f"{i}: {falas[i]['en']}" for i in lote))
         for tentativa in range(2):
-            out = _json(_chat(modelo, prompt, schema=SCHEMA_TRAD, temperatura=0.3))
+            out = _json(_chat(modelo, prompt, schema=SCHEMA_TRAD, temperatura=0.3, max_tokens=8192))
             for it in out.get("itens", []) or []:
                 try:
                     if int(it["id"]) in lote and str(it.get("texto") or "").strip():
