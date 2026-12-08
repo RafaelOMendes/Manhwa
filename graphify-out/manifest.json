@@ -984,9 +984,15 @@
     "semantic_hash": ""
   },
   "backend/traducao/ia_local.py": {
-    "mtime": 1796697899.758579,
-    "seen": 1796698308.5214195,
-    "ast_hash": "c3ef39073edfb0da80f89a7c3c7fb886",
+    "mtime": 1796698482.7173688,
+    "seen": 1796699553.6543655,
+    "ast_hash": "074460f273abb4b36b994b0b494118be",
+    "semantic_hash": ""
+  },
+  "backend/traducao/exemplos.py": {
+    "mtime": 1796698992.8002837,
+    "seen": 1796699553.6543655,
+    "ast_hash": "4e548f97d5ae915d6348764f8464c87c",
     "semantic_hash": ""
   },
   "frontend/package-lock.json": {

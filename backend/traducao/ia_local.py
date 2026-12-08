@@ -192,9 +192,11 @@ Em "resumo" escreva 2 ou 3 frases em português sobre o que aconteceu no capítu
 
 
 def traduzir_falas(falas: Dict[int, dict], titulo: str, capitulo: str, glossario: dict,
-                   resumo_anterior: str, modelo: str = None, progresso=None) -> Dict[int, str]:
+                   resumo_anterior: str, modelo: str = None, progresso=None,
+                   exemplos: str = "") -> Dict[int, str]:
+    """`exemplos`: texto de `exemplos.para_prompt` (pares da scan BR desta obra)."""
     modelo = modelo or TRADUTOR
-    contexto = ""
+    contexto = exemplos or ""
     if resumo_anterior:
         contexto += f"Resumo do capítulo anterior: {resumo_anterior}\n"
     if glossario:
@@ -229,10 +231,11 @@ def traduzir_falas(falas: Dict[int, dict], titulo: str, capitulo: str, glossario
 
 def traduzir(titulo: str, capitulo: str, Q: np.ndarray, blocos: List[list], glossario: dict,
              resumo_anterior: str, modelo_visao: str = None, modelo_tradutor: str = None,
-             progresso=None) -> dict:
+             progresso=None, exemplos: str = "") -> dict:
     """Mesmo formato de saída do `ia.traduzir`."""
     falas = ler_falas(Q, blocos, modelo_visao, progresso)
-    trad = traduzir_falas(falas, titulo, capitulo, glossario, resumo_anterior, modelo_tradutor, progresso)
+    trad = traduzir_falas(falas, titulo, capitulo, glossario, resumo_anterior, modelo_tradutor, progresso,
+                          exemplos)
     itens = []
     for i, f in sorted(falas.items()):
         if f["estilo"] == "x" or i not in trad:
