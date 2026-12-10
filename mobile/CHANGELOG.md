@@ -4,6 +4,11 @@ Versões entregues via `eas update` (branch `preview`). Bumpar `APP_VERSION` em
 `src/lib/version.ts` a cada entrega (NÃO mexer no `expo.version` do `app.json`
 — ver `AGENTS.md`).
 
+## 1.8.2
+
+- Obras só da **Asura** (traduzidas automaticamente) agora mostram o **Sincronizar** no card e abrem a lista de
+  capítulos ao tocar. O Sincronizar do servidor também confere capítulos novos na Asura.
+
 ## 1.8.1
 
 - Busca aceita **siglas**: "tbate" → Beginning After The End, "orv" → Omniscient Reader's Viewpoint, "tog" →
