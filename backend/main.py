@@ -1460,6 +1460,13 @@ async def traducao_iniciar(req: TraducaoIniciar):
     return {"success": True, "message": "Tradução iniciada.", "estado": traducao_job.ESTADO}
 
 
+@app.post("/api/traducao/parar")
+def traducao_parar():
+    parou = traducao_job.parar()
+    return {"success": True, "message": "Parando: termina o lote atual e não pega outro." if parou
+            else "Nada rodando.", "estado": traducao_job.ESTADO}
+
+
 @app.get("/api/traducao")
 async def traducao_listar(db: AsyncSession = Depends(get_db)):
     """Config/estado da tradução automática de cada manhwa que tem linha."""

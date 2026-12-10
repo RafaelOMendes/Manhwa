@@ -330,9 +330,9 @@
     "semantic_hash": ""
   },
   "backend/requirements.txt": {
-    "mtime": 1796862822.394353,
-    "seen": 1796863548.7280512,
-    "ast_hash": "9304b07fe2d78c723b7a5cc90fef6b43",
+    "mtime": 1796940214.697727,
+    "seen": 1796940931.5712564,
+    "ast_hash": "c9f2a5b276246f206cef354bdb3340ad",
     "semantic_hash": ""
   },
   "mobile/AGENTS.md": {
@@ -996,9 +996,9 @@
     "semantic_hash": ""
   },
   "backend/traducao/ocr.py": {
-    "mtime": 1796862689.5548477,
-    "seen": 1796862794.816465,
-    "ast_hash": "bd386d187ba85cd56d1320a045652971",
+    "mtime": 1796940124.4127975,
+    "seen": 1796940931.5712564,
+    "ast_hash": "4f88e161eca0c7039fafa9f6f2a7dbb9",
     "semantic_hash": ""
   },
   "frontend/lib/search.ts": {

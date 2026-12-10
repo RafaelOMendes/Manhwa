@@ -146,6 +146,23 @@ def iniciar(session_maker, download_dir_de: Callable[[str], str], ids: Optional[
     return True
 
 
+MSG_PARADO = "Parada à mão (POST /api/traducao/parar)."
+
+
+def parar() -> bool:
+    """Para a fila (termina o lote que já está no Claude e não pega outro) e desliga a
+    retomada automática. Volta com /api/traducao/iniciar ou no próximo Sincronizar."""
+    _limpar_pendente()
+    esperando = _espera is not None and not _espera.done()
+    if esperando:
+        _espera.cancel()
+        ESTADO.update(fase="concluido", retomar_em=None, mensagem=MSG_PARADO)
+    if rodando():
+        ESTADO["bloqueio"] = MSG_PARADO  # pode_seguir() vira False
+        return True
+    return esperando
+
+
 def rodando() -> bool:
     return _tarefa is not None and not _tarefa.done()
 
