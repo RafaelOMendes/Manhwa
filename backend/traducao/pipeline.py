@@ -210,7 +210,8 @@ def preparar(slug: str, n: float, tmp: str) -> dict:
     falas = ocr.ler_blocos(Q, blocos)
     duvidas = [f["id"] for f in falas if f["duvida"]]
     num = _num(n)
-    folhas = deteccao.folhas_de_leitura(Q, blocos, tmp, prefixo=f"c{num}_", ids=duvidas) if duvidas else []
+    folhas = deteccao.folhas_de_leitura(Q, blocos, tmp, prefixo=f"c{num}_", ids=duvidas,
+                                         altura_max=240) if duvidas else []
     caminho = os.path.join(tmp, f"tira_{num}.npy")
     np.save(caminho, Q)
     return {"n": n, "num": num, "tira": caminho, "limites": limites, "blocos": blocos, "falas": falas,

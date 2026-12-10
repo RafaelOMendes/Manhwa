@@ -122,9 +122,10 @@ def detectar_blocos(Q: np.ndarray, passo: int = 6000, sobra: int = 1500) -> List
 
 
 def folhas_de_leitura(Q: np.ndarray, blocos: List[list], pasta: str, prefixo: str = "folha",
-                      ids: Optional[List[int]] = None) -> List[str]:
+                      ids: Optional[List[int]] = None, altura_max: Optional[int] = None) -> List[str]:
     """Montagens com o recorte de cada bloco numerado, pra IA ler. Devolve os caminhos.
-    `ids`: só esses blocos (o número no recorte continua o índice original)."""
+    `ids`: só esses blocos (o número no recorte continua o índice original).
+    `altura_max`: recorte alto (quase sempre desenho, não texto) encolhe pra caber."""
     H, W = Q.shape[:2]
     tiles = []
     for i, (x0, y0, x1, y1, _) in enumerate(blocos):
@@ -132,7 +133,7 @@ def folhas_de_leitura(Q: np.ndarray, blocos: List[list], pasta: str, prefixo: st
             continue
         m = 25
         c = Q[max(0, y0 - m):y1 + m, max(0, x0 - m):min(W, x1 + m)].copy()
-        s = min(1.0, 560 / c.shape[1])
+        s = min(1.0, 560 / c.shape[1], (altura_max or 10 ** 6) / c.shape[0])
         c = cv2.resize(c, None, fx=s, fy=s, interpolation=cv2.INTER_AREA)
         c = np.pad(c, ((22, 0), (0, 0), (0, 0)), constant_values=255)
         cv2.putText(c, str(i), (3, 17), 0, 0.6, (0, 0, 255), 2)
