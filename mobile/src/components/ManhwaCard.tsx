@@ -101,10 +101,11 @@ function ManhwaCard({ manhwa, onUpdate }: ManhwaCardProps) {
     }, [showFiles, isLoadingFiles, files.length, readChapters, currentChapter]);
 
     const hasLink = manhwa.notes && manhwa.notes.startsWith('http');
-    const hasTelegramLink = manhwa.notes && manhwa.notes.includes('t.me');
+    // Fonte de capítulos: tópico do Telegram ou obra só da Asura (traduzida automaticamente).
+    const hasSyncSource = !!manhwa.notes && (manhwa.notes.includes('t.me') || manhwa.notes.includes('asurascans.com'));
 
     const handleCardClick = async () => {
-        if (manhwa.download && hasTelegramLink) {
+        if (manhwa.download && hasSyncSource) {
             setIsLoadingFiles(true);
             setShowFiles(true);
 
@@ -358,7 +359,7 @@ function ManhwaCard({ manhwa, onUpdate }: ManhwaCardProps) {
                             <FileText size={32} color="#4b5563" />
                         </View>
                     )}
-                    {manhwa.download && hasTelegramLink ? (
+                    {manhwa.download && hasSyncSource ? (
                         <View className="absolute top-2 right-2 bg-blue-600/80 rounded-full p-1.5">
                             <FolderOpen size={12} color="white" />
                         </View>
@@ -416,7 +417,7 @@ function ManhwaCard({ manhwa, onUpdate }: ManhwaCardProps) {
                     )}
 
                     {/* Sync toggle */}
-                    {hasTelegramLink && (
+                    {hasSyncSource && (
                         <TouchableOpacity
                             onPress={toggleDownload}
                             className="flex-row items-center justify-between mb-2 px-2 py-1.5 rounded-md bg-[#262525] border border-gray-800"

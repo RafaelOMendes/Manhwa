@@ -61,11 +61,12 @@ export default function ManhwaCard({ manhwa, onUpdate }: ManhwaCardProps) {
     }, [showFiles, readingFile])
 
     const hasLink = manhwa.notes && manhwa.notes.startsWith('http')
-    const hasTelegramLink = manhwa.notes && manhwa.notes.includes('t.me')
+    // Fonte de capítulos: tópico do Telegram ou obra só da Asura (traduzida automaticamente).
+    const hasSyncSource = !!manhwa.notes && (manhwa.notes.includes('t.me') || manhwa.notes.includes('asurascans.com'));
 
     const handleCardClick = async () => {
         // Se tem sincronização ativa, mostrar lista de arquivos
-        if (manhwa.download && hasTelegramLink) {
+        if (manhwa.download && hasSyncSource) {
             setIsLoadingFiles(true)
             setShowFiles(true)
             try {
@@ -154,7 +155,7 @@ export default function ManhwaCard({ manhwa, onUpdate }: ManhwaCardProps) {
         <>
             <div
                 onClick={handleCardClick}
-                className={`bg-background-darker rounded-lg overflow-hidden shadow-lg hover:shadow-xl transition-all border border-gray-800 ${hasLink || (manhwa.download && hasTelegramLink) ? 'cursor-pointer hover:scale-[1.02] hover:border-gray-600' : ''
+                className={`bg-background-darker rounded-lg overflow-hidden shadow-lg hover:shadow-xl transition-all border border-gray-800 ${hasLink || (manhwa.download && hasSyncSource) ? 'cursor-pointer hover:scale-[1.02] hover:border-gray-600' : ''
                     }`}
             >
                 {manhwa.cover_url && (
@@ -164,7 +165,7 @@ export default function ManhwaCard({ manhwa, onUpdate }: ManhwaCardProps) {
                             alt={manhwa.title}
                             className="w-full h-full object-cover"
                         />
-                        {manhwa.download && hasTelegramLink ? (
+                        {manhwa.download && hasSyncSource ? (
                             <div className="absolute top-2 right-2 bg-blue-600/80 rounded-full p-1.5">
                                 <FolderOpen size={14} className="text-white" />
                             </div>
@@ -213,7 +214,7 @@ export default function ManhwaCard({ manhwa, onUpdate }: ManhwaCardProps) {
                         </p>
                     )}
 
-                    {hasTelegramLink && (
+                    {hasSyncSource && (
                         <div
                             onClick={toggleDownload}
                             className="flex items-center justify-between mb-3 px-2 py-1.5 rounded-md bg-background-dark border border-gray-800 cursor-pointer hover:border-gray-700 transition"

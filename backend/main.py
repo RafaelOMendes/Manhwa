@@ -200,6 +200,8 @@ class SyncResponse(BaseModel):
     manhwas_processed: int = 0
     # mudanças reading ↔ completed no fim do sync (ver _reconciliar_status)
     status_alterados: List[dict] = []
+    # obras só da Asura que ganharam capítulo novo (ver _novos_caps_asura)
+    asura_novos: List[dict] = []
 
 
 import asyncio
@@ -1149,11 +1151,13 @@ async def download_all_manhwas(db: AsyncSession = Depends(get_db)):
         print("=" * 60 + "\n")
         await safe_rollback(db)
         mudancas_status = await _reconciliar_status_pos_sync()
+        asura_novos = await _novos_caps_asura()
         resposta = {
             "success": True,
             "status_alterados": mudancas_status,
+            "asura_novos": asura_novos,
             "message": "Nenhum manhwa com link do Telegram encontrado."
-                       + _resumo_status(mudancas_status),
+                       + _resumo_status(mudancas_status) + _resumo_asura(asura_novos),
             "results": [],
             "total_downloaded": 0,
             "total_skipped": 0,
@@ -1330,10 +1334,12 @@ async def download_all_manhwas(db: AsyncSession = Depends(get_db)):
         print(f"   Tempo total:        {total_elapsed:.1f}s")
         print(f"{'=' * 60}\n")
 
+        asura_novos = await _novos_caps_asura()
         resposta = {
             "success": True,
             "message": f"Sincronização concluída! {total_downloaded} baixados, {total_skipped} já existiam, {total_errors} erros."
-                       + _resumo_status(mudancas_status),
+                       + _resumo_status(mudancas_status) + _resumo_asura(asura_novos),
+            "asura_novos": asura_novos,
             "status_alterados": mudancas_status,
             "results": results_list,
             "total_downloaded": total_downloaded,
@@ -1377,6 +1383,44 @@ async def download_all_manhwas(db: AsyncSession = Depends(get_db)):
 
 def _pasta_para_traducao(title: str) -> str:
     return _pasta_existente(title) or _manhwa_download_dir(title)
+
+
+async def _novos_caps_asura() -> List[dict]:
+    """No Sincronizar, as obras só da Asura ("forçar Asura" + Sincronizar ligado) não
+    passam pelo Telegram: confere a lista de capítulos da Asura e atualiza o total.
+    A tradução dos novos é feita em seguida pelo job (`_iniciar_traducao_pos_sync`)."""
+    from traducao import asura
+    novos = []
+    try:
+        async with async_session_maker() as db:
+            rows = (await db.execute(
+                select(ManhwaModel, ManhwaTraducao.asura_slug)
+                .join(ManhwaTraducao, ManhwaTraducao.manhwa_id == ManhwaModel.id)
+                .where(ManhwaTraducao.forcar_asura == True, ManhwaModel.download == True)  # noqa: E712
+            )).all()
+            for m, slug in rows:
+                if not slug:
+                    continue
+                try:
+                    caps = await asyncio.to_thread(asura.capitulos, slug)
+                except Exception as e:
+                    log_error(e, context=f"Sincronizar: lista de capítulos da Asura ({m.title})")
+                    continue
+                total = int(max(caps)) if caps else 0
+                if total > (m.total_chapters or 0):
+                    print(f"   🆕 Asura: {m.title} — {m.total_chapters or 0} → {total}")
+                    novos.append({"id": m.id, "title": m.title, "antes": m.total_chapters or 0, "total": total})
+                    m.total_chapters = total
+            await db.commit()
+    except Exception as e:
+        log_error(e, context="Sincronizar: checagem da Asura")
+    return novos
+
+
+def _resumo_asura(novos: List[dict]) -> str:
+    if not novos:
+        return ""
+    return " Asura: " + ", ".join(f"{n['title'].split(' - ')[0]} ({n['antes']} → {n['total']})" for n in novos) + "."
 
 
 def _iniciar_traducao_pos_sync():
