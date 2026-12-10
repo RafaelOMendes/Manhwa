@@ -30,9 +30,9 @@
     "semantic_hash": "7ef9f5edc693e896e11c7238d0f973ce"
   },
   "backend/main.py": {
-    "mtime": 1796918836.4778457,
-    "seen": 1796918968.3286066,
-    "ast_hash": "994c095da1402b5843f8085094cc9694",
+    "mtime": 1796935358.8119595,
+    "seen": 1796935423.2062764,
+    "ast_hash": "7378e501ba70083ec285168a32360038",
     "semantic_hash": ""
   },
   "backend/models.py": {
@@ -270,9 +270,9 @@
     "semantic_hash": ""
   },
   "mobile/src/lib/version.ts": {
-    "mtime": 1796864360.2855775,
-    "seen": 1796864385.4313915,
-    "ast_hash": "41d03abc23812ac2fbf32eedee135fc9",
+    "mtime": 1796919187.5544653,
+    "seen": 1796935423.2072778,
+    "ast_hash": "1c9ede19878c4dbb98cefece7a4a65e3",
     "semantic_hash": ""
   },
   "mobile/src/nativewind-env.d.ts": {
@@ -342,9 +342,9 @@
     "semantic_hash": ""
   },
   "mobile/CHANGELOG.md": {
-    "mtime": 1796864360.2865772,
-    "seen": 1796864385.4313915,
-    "ast_hash": "8f0676aac823f74c0fce322736a2c495",
+    "mtime": 1796919187.802045,
+    "seen": 1796935423.2072778,
+    "ast_hash": "65bb76e12182305dc760e7b89f10bf90",
     "semantic_hash": ""
   },
   "mobile/CLAUDE.md": {
@@ -918,9 +918,9 @@
     "semantic_hash": ""
   },
   "backend/test_traducao.py": {
-    "mtime": 1796899814.2104988,
-    "seen": 1796899905.8854527,
-    "ast_hash": "6060755152cc8b352abcc87572d10e4c",
+    "mtime": 1796935391.4988856,
+    "seen": 1796935423.2062764,
+    "ast_hash": "0bb829138bc0b4e9e5f111522e8ac6f8",
     "semantic_hash": ""
   },
   "backend/traducao/__init__.py": {
@@ -948,15 +948,15 @@
     "semantic_hash": ""
   },
   "backend/traducao/ia.py": {
-    "mtime": 1796899880.2218063,
-    "seen": 1796899905.8854527,
-    "ast_hash": "3f8568cbc4262542d07c5c73b8bec4da",
+    "mtime": 1796935348.4172115,
+    "seen": 1796935423.2062764,
+    "ast_hash": "46d1c5686a3418b3e263161f54b2b06c",
     "semantic_hash": ""
   },
   "backend/traducao/job.py": {
-    "mtime": 1796862785.5814514,
-    "seen": 1796862794.816465,
-    "ast_hash": "a18eb7e5bfda08716e3c6d4eb39186e9",
+    "mtime": 1796935358.8099597,
+    "seen": 1796935423.2062764,
+    "ast_hash": "b4749bbff97bfdf141bc26d623432b61",
     "semantic_hash": ""
   },
   "backend/traducao/pipeline.py": {

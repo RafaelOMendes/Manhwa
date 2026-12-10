@@ -11,4 +11,4 @@ opencv-python-headless
 pillow
 numpy
 rapidocr
-onnxruntime
+onnxruntime-directml  # OCR na placa de vídeo (DirectML); na CPU funciona igual

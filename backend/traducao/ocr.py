@@ -3,10 +3,11 @@
 
 Imagem custa muito mais token que texto: com o OCR o Claude recebe as falas
 prontas e só vê a imagem das que o OCR não leu com segurança (letra itálica
-estilizada, efeito sonoro, recorte que nem é texto). Usa o RapidOCR (ONNX, CPU).
+estilizada, efeito sonoro, recorte que nem é texto). Usa o RapidOCR (ONNX) na placa de vídeo (DirectML) quando dá, senão na CPU.
 
 A fonte das scans em inglês é itálica: quando a leitura reta sai fraca, tenta de
 novo "endireitando" o recorte (cisalhamento), que costuma ler bem melhor."""
+import os
 import re
 import threading
 from typing import List, Optional
@@ -26,7 +27,32 @@ def disponivel() -> bool:
         return False
 
 
+def usa_gpu() -> bool:
+    """Placa de vídeo pelo DirectML (pacote onnxruntime-directml; serve AMD/Intel/NVIDIA
+    no Windows). TRADUCAO_OCR_GPU=0 força a CPU."""
+    if os.environ.get("TRADUCAO_OCR_GPU", "1") == "0":
+        return False
+    try:
+        import onnxruntime
+        return "DmlExecutionProvider" in onnxruntime.get_available_providers()
+    except Exception:
+        return False
+
+
+_motor_gpu = None
+_trava_gpu = threading.Lock()  # o DirectML trava (segfault) com 2 leituras ao mesmo tempo
+
+
 def _motor():
+    global _motor_gpu
+    if usa_gpu():
+        with _trava_gpu:
+            if _motor_gpu is None:
+                import logging
+                from rapidocr import RapidOCR
+                logging.getLogger("RapidOCR").setLevel(logging.ERROR)
+                _motor_gpu = RapidOCR(params={"EngineConfig.onnxruntime.use_dml": True})
+        return _motor_gpu
     if getattr(_local, "motor", None) is None:
         import logging
         from rapidocr import RapidOCR
@@ -42,7 +68,12 @@ def _ler(crop: np.ndarray, inclinacao: float):
     if inclinacao:
         M = np.float32([[1, inclinacao, -inclinacao * h / 2], [0, 1, 0]])
         c = cv2.warpAffine(c, M, (w, h), borderMode=cv2.BORDER_REPLICATE)
-    r = _motor()(c)
+    motor = _motor()
+    if motor is _motor_gpu:
+        with _trava_gpu:  # na placa, uma leitura por vez (e ela é rápida)
+            r = motor(c)
+    else:
+        r = motor(c)
     if not r.txts:
         return "", 0.0, 0.0
     alturas = [abs(b[3][1] - b[0][1]) / 2 for b in r.boxes] if r.boxes is not None else []
