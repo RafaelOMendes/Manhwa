@@ -98,6 +98,28 @@ def _rodar(args: list, pasta: str, entrada: str = None) -> dict:
     return out
 
 
+def motor() -> str:
+    """Quem traduz: "claude" (padrão) ou "gemini" (navegador logado; o Google bloqueia o login em navegador automatizado)."""
+    return os.environ.get("TRADUCAO_IA", "claude").lower()
+
+
+_GUIA = None
+
+
+def guia_estilo() -> List[dict]:
+    """Pares inglês → scan BR de obras de referência (Nano Machine, Myst Might Mayhem,
+    Infinite Mage), gerados uma vez por `traducao/guia_estilo.json`."""
+    global _GUIA
+    if _GUIA is None:
+        try:
+            with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "guia_estilo.json"),
+                      encoding="utf-8") as f:
+                _GUIA = json.load(f).get("pares", [])
+        except (OSError, ValueError):
+            _GUIA = []
+    return _GUIA
+
+
 _ITEM = SCHEMA["properties"]["itens"]["items"]
 SCHEMA_LOTE = {
     "type": "object",
@@ -167,8 +189,9 @@ def traduzir_lote(titulo: str, capitulos: List[dict], glossario: dict, resumo_an
                   exemplos: List[dict] = None) -> dict:
     """capitulos = [{"num": "12", "falas": [ocr.ler_blocos...], "base": altura típica, "folhas": [png]}].
     Uma chamada só pra todos, com o contexto (resumo + glossário) passado adiante."""
-    cmd = ia_situacao._cli()
-    if not cmd:
+    gemini = motor() == "gemini"
+    cmd = None if gemini else ia_situacao._cli()
+    if not gemini and not cmd:
         raise ia_situacao.IaIndisponivel("Claude Code CLI não encontrado (defina CLAUDE_CLI_PATH).")
     contexto = ""
     if resumo_anterior:
@@ -183,9 +206,18 @@ def traduzir_lote(titulo: str, capitulos: List[dict], glossario: dict, resumo_an
             blocos_txt.append(f"#{f['id']} {_marcas(f, c.get('base'))}{f['en']}")
         folhas += [(c["num"], p) for p in c.get("folhas") or []]
     folhas_txt = ""
-    if folhas:
+    if folhas and gemini:
+        folhas = folhas[:10]  # o Gemini aceita até 10 arquivos por mensagem
+        folhas_txt = "Imagens dos recortes [IMAGEM] anexadas a esta mensagem, nesta ordem (número vermelho = #id):\n" + \
+            "\n".join(f"- imagem {i}: capítulo {n}" for i, (n, _) in enumerate(folhas, 1))
+    elif folhas:
         folhas_txt = "Imagens dos recortes [IMAGEM] (número vermelho = #id):\n" + "\n".join(
             f"- capítulo {n}: {os.path.abspath(p)}" for n, p in folhas)
+    guia = guia_estilo()
+    if guia:
+        contexto += ("Referência geral de estilo — como scans BR traduziram outras obras parecidas "
+                     "(inglês → scan BR); siga esse tom e naturalidade:\n"
+                     + "\n".join(f"- {e['en']} → {e['pt']}" for e in guia) + "\n")
     exemplos_txt = ""
     if exemplos:
         exemplos_txt = ("\nExemplos de como a scan BR desta obra traduziu (inglês → tradução da scan); "
@@ -193,6 +225,11 @@ def traduzir_lote(titulo: str, capitulos: List[dict], glossario: dict, resumo_an
                         + "\n".join(f"- {e['en']} → {e['pt']}" for e in exemplos) + "\n")
     prompt = PROMPT_LOTE.format(titulo=titulo, contexto=contexto, exemplos=exemplos_txt, n=len(capitulos),
                                 folhas=folhas_txt, falas="\n".join(blocos_txt))
+    if gemini:
+        from . import gemini_web
+        prompt = prompt.replace("(ferramenta Read)", "(imagens anexadas)") + PROMPT_JSON
+        texto = gemini_web.perguntar(prompt, [os.path.abspath(p) for _, p in folhas])
+        return _validar_lote(gemini_web.extrair_json(texto))
     ferramentas = "Read" if folhas else ""
     args = [*cmd, "-p", "--output-format", "json", "--json-schema", json.dumps(SCHEMA_LOTE),
             "--disallowedTools", "Bash,Edit,Write,NotebookEdit,Glob,Grep,Task,WebSearch,WebFetch",
@@ -200,6 +237,29 @@ def traduzir_lote(titulo: str, capitulos: List[dict], glossario: dict, resumo_an
     if ferramentas:
         args += ["--allowedTools", ferramentas]
     return _rodar(args, pasta, entrada=prompt)
+
+
+PROMPT_JSON = """
+
+RESPONDA SÓ COM UM JSON (sem texto antes ou depois, sem markdown), exatamente neste formato:
+{"capitulos": [{"capitulo": "12", "itens": [{"id": 0, "texto": "...", "estilo": "n"}]}],
+ "glossario": [{"en": "...", "pt": "..."}], "resumo": "..."}"""
+
+
+def _validar_lote(out: dict) -> dict:
+    caps = []
+    for c in out.get("capitulos") or []:
+        itens = []
+        for it in c.get("itens") or []:
+            try:
+                itens.append({"id": int(it["id"]), "texto": str(it.get("texto") or ""),
+                              "estilo": it.get("estilo") if it.get("estilo") in ("n", "s", "g", "x") else "n"})
+            except (KeyError, TypeError, ValueError):
+                continue
+        caps.append({"capitulo": str(c.get("capitulo")), "itens": itens})
+    glos = [{"en": str(g.get("en", "")), "pt": str(g.get("pt", ""))} for g in out.get("glossario") or []
+            if isinstance(g, dict)]
+    return {"capitulos": caps, "glossario": glos, "resumo": str(out.get("resumo") or "")}
 
 
 SCHEMA_SLUG = {
@@ -219,6 +279,13 @@ Responda:
 
 
 def escolher_slug(titulo: str, candidatos: list) -> dict:
+    if motor() == "gemini":
+        from . import gemini_web
+        lista = "\n".join(f"- {c['slug']} = {c['nome']}" for c in candidatos[:40]) or "(nenhum)"
+        texto = gemini_web.perguntar(PROMPT_SLUG.format(titulo=titulo, candidatos=lista)
+                                     + '\n\nResponda só com o JSON: {"nome_ingles": "...", "slug": "..."}')
+        out = gemini_web.extrair_json(texto)
+        return {"nome_ingles": str(out.get("nome_ingles") or ""), "slug": str(out.get("slug") or "")}
     cmd = ia_situacao._cli()
     if not cmd:
         raise ia_situacao.IaIndisponivel("Claude Code CLI não encontrado (defina CLAUDE_CLI_PATH).")
@@ -249,6 +316,15 @@ def escolher_slug(titulo: str, candidatos: list) -> dict:
 def sondar_limite() -> Optional[bool]:
     """Chamada mínima ao `claude -p` pra saber se o limite de uso já liberou.
     True = respondeu; False = ainda no limite (ou deslogado); None = outro erro."""
+    if motor() == "gemini":
+        from . import gemini_web
+        try:
+            gemini_web.perguntar("Responda só: OK")
+            return True
+        except ia_situacao.IaIndisponivel:
+            return False
+        except Exception:
+            return None
     cmd = ia_situacao._cli()
     if not cmd:
         return None

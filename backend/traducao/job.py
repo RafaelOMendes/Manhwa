@@ -146,6 +146,7 @@ def iniciar(session_maker, download_dir_de: Callable[[str], str], ids: Optional[
     return True
 
 
+_MSG_LIMITE_GEMINI = "O Gemini atingiu o limite de uso agora. Tente de novo mais tarde."  # = gemini_web.MSG_LIMITE
 MSG_PARADO = "Parada à mão (POST /api/traducao/parar)."
 
 
@@ -198,7 +199,7 @@ async def _executar(session_maker, download_dir_de, ids):
     finally:
         ESTADO.update(rodando=False, fase="concluido", manhwa_atual=None, capitulo_atual=None, passo=None,
                       terminado_em=datetime.now(timezone.utc).isoformat())
-        if ESTADO["bloqueio"] == ia_situacao.MSG_LIMITE:
+        if ESTADO["bloqueio"] in (ia_situacao.MSG_LIMITE, _MSG_LIMITE_GEMINI):
             _gravar_pendente(ids, "limite")
             agendar_retomada(session_maker, download_dir_de, ids)
         else:
@@ -258,10 +259,15 @@ async def _rodar(session_maker, download_dir_de, ids):
     ESTADO.update(fase="traduzindo", manhwas=len(alvos))
     if not alvos:
         return
-    if not ia_situacao.cli_disponivel():
+    if ia.motor() == "gemini":
+        from . import gemini_web
+        if await asyncio.to_thread(gemini_web.logado) is False:
+            ESTADO["bloqueio"] = gemini_web.MSG_LOGIN
+            return
+    elif not ia_situacao.cli_disponivel():
         ESTADO["bloqueio"] = "Claude Code CLI não encontrado (defina CLAUDE_CLI_PATH)."
         return
-    if await asyncio.to_thread(ia_situacao.esta_logado) is False:
+    elif await asyncio.to_thread(ia_situacao.esta_logado) is False:
         ESTADO["bloqueio"] = ia_situacao.MSG_LOGIN
         return
     cota = {"total": 0}
