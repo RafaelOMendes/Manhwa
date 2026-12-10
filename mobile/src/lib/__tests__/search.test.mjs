@@ -34,6 +34,10 @@ const TITLES = [
     'Duquesa em Ruínas - Duchess in Ruins',
     'Surviving the Game as a Barbarian - Sobrevivendo no Jogo Como um Bárbaro',
     'Assim Me Tornei a Vilã - That\'s How I Became a Villainess',
+    'Second Life Ranker',
+    'O Glutão - The Glutton',
+    'Que tipo de Bolinho de Arroz é esse? - What Kind of Rice Cake Is This?',
+    'Slave B',
 ];
 const items = TITLES.map((title, id) => ({ id, title }));
 const index = buildSearchIndex(items, m => m.title);
@@ -102,6 +106,24 @@ test('cauda fraca é cortada', () => {
     // "Solo Max Level Newbie" só bate pela metade ("solo"); com o título certo
     // casando inteiro, ele sai.
     assert.ok(!search('solo leveling ragnarok').includes('Solo Max Level Newbie'));
+});
+
+test('siglas', () => {
+    assert.deepEqual(search('tbate'), ['Beginning After The End']);
+    assert.deepEqual(search('TBATE'), ['Beginning After The End']);
+    assert.deepEqual(search('t.b.a.t.e'), ['Beginning After The End']);
+    assert.equal(first('bate'), 'Beginning After The End');
+    assert.deepEqual(search('orv'), ['Omniscient Reader\'s Viewpoint']);
+    assert.equal(first('tog'), 'Tower of God 1° Temporada');
+    assert.ok(!search('tog').includes('O Glutão - The Glutton'));
+    // Sigla que dois títulos têm: os dois vêm.
+    assert.deepEqual(new Set(search('slr')),
+        new Set(['Second Life Ranker', 'Solo Leveling: Ragnarok - A História do Filho do Menino Sung']));
+});
+
+test('sigla pela metade ou com uma letra trocada', () => {
+    assert.equal(first('tbat'), 'Beginning After The End');
+    assert.equal(first('tbaet'), 'Beginning After The End');
 });
 
 test('web e app usam a MESMA cópia do motor', () => {

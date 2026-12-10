@@ -40,7 +40,8 @@ serve a lista, os arquivos `.cbz` e o progresso (`current_chapter`).
   **Busca** no cabeçalho (v1.8.0): motor em `src/lib/search.ts` (puro, sem rede; cópia
   idêntica em `frontend/lib/search.ts`, teste `src/lib/__tests__/search.test.mjs` confere as duas). Normaliza acento,
   tolera erro de digitação (distância de edição), prefixo e palavras grudadas, e expande sinônimos PT↔EN
-  (`SYNONYMS`, tirado dos títulos "PT - EN" do acervo). Busca em `manhwas` (offline = os baixados) e ignora a aba.
+  (`SYNONYMS`, tirado dos títulos "PT - EN" do acervo). Siglas (v1.8.1, `acronymsOf`): por parte e trecho entre ":", com e sem artigos, e com "t" na frente
+  (o "The" que o título perdeu: "tbate"). Busca em `manhwas` (offline = os baixados) e ignora a aba.
   O cabeçalho é passado como ELEMENTO (`renderHeader()`), não função: com a função ele remontava a cada render
   e o `TextInput` perdia o foco a cada letra.
 - `downloads.tsx` — gerência de downloads: armazenamento usado, "falta baixar" (toque alterna caps/MB), Baixar tudo, download individual, barra de progresso ao vivo, remover (apaga só arquivos locais). Carrega pesado via `InteractionManager.runAfterInteractions` (abre instantâneo).

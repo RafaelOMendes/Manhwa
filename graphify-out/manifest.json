@@ -270,9 +270,9 @@
     "semantic_hash": ""
   },
   "mobile/src/lib/version.ts": {
-    "mtime": 1796862484.879904,
-    "seen": 1796862794.816465,
-    "ast_hash": "9540f8b482f4d0f9f726d42f813f3457",
+    "mtime": 1796864360.2855775,
+    "seen": 1796864385.4313915,
+    "ast_hash": "41d03abc23812ac2fbf32eedee135fc9",
     "semantic_hash": ""
   },
   "mobile/src/nativewind-env.d.ts": {
@@ -336,15 +336,15 @@
     "semantic_hash": ""
   },
   "mobile/AGENTS.md": {
-    "mtime": 1796862489.1784801,
-    "seen": 1796862794.816465,
-    "ast_hash": "05708e6b88916f15b24fc09392bacfb3",
+    "mtime": 1796864360.289576,
+    "seen": 1796864385.4313915,
+    "ast_hash": "7e3c3dbace09637b9c2f43b9f34f2cdc",
     "semantic_hash": ""
   },
   "mobile/CHANGELOG.md": {
-    "mtime": 1796862484.880998,
-    "seen": 1796862794.816465,
-    "ast_hash": "e0694fe1aeb0938337ffaa3c45334c06",
+    "mtime": 1796864360.2865772,
+    "seen": 1796864385.4313915,
+    "ast_hash": "8f0676aac823f74c0fce322736a2c495",
     "semantic_hash": ""
   },
   "mobile/CLAUDE.md": {
@@ -936,9 +936,9 @@
     "semantic_hash": ""
   },
   "backend/traducao/deteccao.py": {
-    "mtime": 1796862699.3637311,
-    "seen": 1796862794.816465,
-    "ast_hash": "c9f69b91265b7b333d2dc810158c6512",
+    "mtime": 1796864164.0619268,
+    "seen": 1796864385.4303875,
+    "ast_hash": "052deaf4fd3242bdecd1bb338075f88e",
     "semantic_hash": ""
   },
   "backend/traducao/diagramacao.py": {
@@ -960,9 +960,9 @@
     "semantic_hash": ""
   },
   "backend/traducao/pipeline.py": {
-    "mtime": 1796862770.6468074,
-    "seen": 1796862794.816465,
-    "ast_hash": "7138d8a1c9e674e2bf277830deec6e48",
+    "mtime": 1796864164.0629249,
+    "seen": 1796864385.4303875,
+    "ast_hash": "242ec603ca7c88173cc887b59a01b9ab",
     "semantic_hash": ""
   },
   "painel/components/TraducaoSection.tsx": {
@@ -1002,21 +1002,21 @@
     "semantic_hash": ""
   },
   "frontend/lib/search.ts": {
-    "mtime": 1796862204.243725,
-    "seen": 1796862794.816465,
-    "ast_hash": "e2cfe541aad1a0491c7258e1e1bc748a",
+    "mtime": 1796864295.3867385,
+    "seen": 1796864385.4303875,
+    "ast_hash": "34e1d0c6beb173db7ce6d14441f9596e",
     "semantic_hash": ""
   },
   "mobile/src/lib/__tests__/search.test.mjs": {
-    "mtime": 1796862202.1037586,
-    "seen": 1796862794.816465,
-    "ast_hash": "cc9cf7899b052a87238672241cd36b2f",
+    "mtime": 1796864325.970349,
+    "seen": 1796864385.4313915,
+    "ast_hash": "2511e0f37ea262aadff0ad05e943bcbf",
     "semantic_hash": ""
   },
   "mobile/src/lib/search.ts": {
-    "mtime": 1796862204.19493,
-    "seen": 1796862794.816465,
-    "ast_hash": "e2cfe541aad1a0491c7258e1e1bc748a",
+    "mtime": 1796864285.6623106,
+    "seen": 1796864385.4313915,
+    "ast_hash": "34e1d0c6beb173db7ce6d14441f9596e",
     "semantic_hash": ""
   },
   "frontend/package-lock.json": {

@@ -13,7 +13,9 @@
 //     "rei demonio" acha "Demon King" mesmo quando o título só está em inglês;
 //   - palavras grudadas ou separadas: "sololeveling" acha "Solo Leveling" e
 //     "view point" acha "Viewpoint";
-//   - artigos/preposições ("o", "de", "the", "of") pesam pouco.
+//   - artigos/preposições ("o", "de", "the", "of") pesam pouco;
+//   - siglas: "tbate" acha "Beginning After The End", "orv" acha "Omniscient
+//     Reader's Viewpoint", "tog" acha "Tower of God" (ver `acronymsOf`).
 // O título entra se as palavras da consulta cobrirem o bastante dele (MIN_SCORE);
 // consulta toda errada não traz nada. O resultado vem do mais parecido ao menos.
 
@@ -405,6 +407,71 @@ function wordSimilarity(q: string, t: string): number {
     return best
 }
 
+// Palavras que não entram na sigla: "Tower of God 1° Temporada" → "tog".
+const ACRONYM_SKIP = new Set(['temporada', 'season', 'parte', 'part', 'vol', 'volume'])
+/** Nota de uma sigla idêntica (acima de um título que casa palavra por palavra). */
+const ACRONYM_EXACT = 1.3
+/** Nota de uma sigla ainda sendo digitada ("tbat" → "tbate"; só com 4+ letras). */
+const ACRONYM_PREFIX = 1.0
+/** Nota de uma sigla com uma letra errada/sobrando/faltando (só siglas de 4+ letras).
+ *  Abaixo do corte relativo de uma sigla exata: só aparece quando nenhuma bate certinho. */
+const ACRONYM_FUZZY = 0.75
+
+/**
+ * Siglas de um título. Cada parte ("PT - EN") e cada trecho entre ":" gera a sigla
+ * com todas as palavras ("bate") e sem artigos/preposições, e, quando não começa com
+ * artigo, também com um "t" na frente, porque o nome em inglês costuma ter o "The" que
+ * o título do acervo perdeu ("Beginning After The End" → "tbate"). Começando com
+ * artigo ("O Glutão") não: seria "tog" e roubaria a sigla de "Tower of God".
+ */
+function acronymsOf(text: string): string[] {
+    const out = new Set<string>()
+    const parts = text.split(/\s[-–—|]\s/)
+    const segments: string[] = []
+    for (const part of parts) {
+        segments.push(part)
+        const sub = part.split(/[:(\[]/)
+        if (sub.length > 1) segments.push(...sub)
+    }
+    for (const seg of segments) {
+        const toks = tokenize(seg).filter(t => !/^\d+$/.test(t) && !ACRONYM_SKIP.has(t))
+        if (toks.length < 2) continue
+        const full = toks.map(t => t[0]).join('')
+        const sig = toks.filter(t => !STOPWORDS.has(t)).map(t => t[0]).join('')
+        for (const a of [full, sig, STOPWORDS.has(toks[0]) ? '' : 't' + full]) {
+            if (a.length >= 3) out.add(a)
+        }
+    }
+    return Array.from(out)
+}
+
+/** Consulta de letras soltas ("t b a t e", "T.B.A.T.E."): só pode ser sigla. */
+function isSpelledAcronym(qTokens: string[]): boolean {
+    return qTokens.length >= 3 && qTokens.every(t => t.length === 1)
+}
+
+/** Sigla digitada: uma palavra só ("tbate") ou letras soltas ("t b a t e", "T.B.A.T.E."). */
+function queryAcronym(qTokens: string[]): string | null {
+    let a: string | null = null
+    if (qTokens.length === 1) a = qTokens[0]
+    else if (isSpelledAcronym(qTokens)) a = qTokens.join('')
+    if (!a || a.length < 3 || a.length > 10 || !/^[a-z]+$/.test(a)) return null
+    return a
+}
+
+function acronymScore(q: string, acronyms: string[]): number {
+    let best = 0
+    for (const a of acronyms) {
+        if (a === q) return ACRONYM_EXACT
+        if (q.length >= 4 && a.length - q.length <= 2 && a.startsWith(q)) {
+            best = Math.max(best, ACRONYM_PREFIX)
+            continue
+        }
+        if (best < ACRONYM_FUZZY && q.length >= 4 && a.length >= 4 && editDistance(q, a, 1) <= 1) best = ACRONYM_FUZZY
+    }
+    return best
+}
+
 interface IndexedEntry<T> {
     item: T
     order: number
@@ -412,6 +479,8 @@ interface IndexedEntry<T> {
     words: Map<string, number> // palavra → fator (1 = do título, SYNONYM_FACTOR = sinônimo)
     norm: string
     compact: string
+    /** Siglas do título (ver `acronymsOf`). */
+    acronyms: string[]
 }
 
 export interface SearchIndex<T> {
@@ -441,7 +510,7 @@ export function buildSearchIndex<T>(items: T[], getText: (item: T) => string): S
             for (const s of SYNONYM_MAP.get(w) ?? []) add(s, SYNONYM_FACTOR)
         })
         const norm = tokens.join(' ')
-        return { item, order, words, norm, compact: tokens.join('') }
+        return { item, order, words, norm, compact: tokens.join(''), acronyms: acronymsOf(text) }
     })
     return { entries, vocab: Array.from(vocab), simCache: new Map() }
 }
@@ -452,6 +521,16 @@ export function searchIndex<T>(index: SearchIndex<T>, query: string): T[] {
     if (qTokens.length === 0) return []
     const qNorm = qTokens.join(' ')
     const qCompact = qTokens.join('')
+    const qAcronym = queryAcronym(qTokens)
+    if (qAcronym && isSpelledAcronym(qTokens)) {
+        // Letras soltas não são palavras: casar "b" com "Slave B" só atrapalha.
+        const hits = index.entries
+            .map(e => ({ e, score: acronymScore(qAcronym, e.acronyms) }))
+            .filter(h => h.score > 0)
+            .sort((a, b) => b.score - a.score || a.e.order - b.e.order)
+        const top = hits.length ? hits[0].score * RELATIVE_CUTOFF : 0
+        return hits.filter(h => h.score >= top).map(h => h.e.item)
+    }
 
     // Formas a procurar: cada palavra e cada par vizinho grudado ("view point" →
     // "viewpoint"). Compara cada forma com o vocabulário inteiro UMA vez.
@@ -488,6 +567,7 @@ export function searchIndex<T>(index: SearchIndex<T>, query: string): T[] {
 
     const scored: { item: T; order: number; score: number }[] = []
     for (const e of index.entries) {
+        const acr = qAcronym ? acronymScore(qAcronym, e.acronyms) : 0
         const per = qTokens.map(t => bestIn(t, e.words))
         for (let i = 0; i + 1 < qTokens.length; i++) {
             const joined = bestIn(qTokens[i] + qTokens[i + 1], e.words)
@@ -509,15 +589,17 @@ export function searchIndex<T>(index: SearchIndex<T>, query: string): T[] {
         })
         let score: number
         if (significant > 0) {
-            if (matchedSignificant === 0) continue
-            score = covered / significant + Math.min(stopBonus, 0.12)
+            score = matchedSignificant === 0 ? 0 : covered / significant + Math.min(stopBonus, 0.12)
         } else {
             // Consulta só de artigos ("a", "the"): vale a semelhança deles mesmo.
             score = per.reduce((x, y) => x + y, 0) / per.length
         }
-        if (qCompact.length >= 3 && e.compact.includes(qCompact)) score += 0.3
-        if (e.norm.startsWith(qNorm)) score += 0.15
-        else if ((' ' + e.norm).includes(' ' + qNorm)) score += 0.08
+        if (score > 0) {
+            if (qCompact.length >= 3 && e.compact.includes(qCompact)) score += 0.3
+            if (e.norm.startsWith(qNorm)) score += 0.15
+            else if ((' ' + e.norm).includes(' ' + qNorm)) score += 0.08
+        }
+        score = Math.max(score, acr)
         if (score >= MIN_SCORE) scored.push({ item: e.item, order: e.order, score })
     }
     scored.sort((a, b) => b.score - a.score || a.order - b.order)

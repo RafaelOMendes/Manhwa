@@ -4,6 +4,12 @@ Versões entregues via `eas update` (branch `preview`). Bumpar `APP_VERSION` em
 `src/lib/version.ts` a cada entrega (NÃO mexer no `expo.version` do `app.json`
 — ver `AGENTS.md`).
 
+## 1.8.1
+
+- Busca aceita **siglas**: "tbate" → Beginning After The End, "orv" → Omniscient Reader's Viewpoint, "tog" →
+  Tower of God. Funciona também com letras separadas ("t.b.a.t.e"), sigla pela metade ("tbat") ou com uma letra
+  trocada.
+
 ## 1.8.0
 
 - Home: **busca de manhwas** no topo. Aceita português ou inglês, sem acento, com erro de digitação,
