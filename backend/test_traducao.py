@@ -120,6 +120,43 @@ try:
 finally:
     shutil.rmtree(tmp, ignore_errors=True)
 
+print("retomada automática depois do limite do Claude")
+import asyncio, ia_situacao
+from traducao import job, ia as ia_mod
+
+
+async def _retomada():
+    tmpj = tempfile.mkdtemp()
+    arq_orig, retoma_orig, sonda_orig, rodar_orig = job.ARQ_PENDENTE, job.RETOMA_MIN, ia_mod.sondar_limite, job._rodar
+    job.ARQ_PENDENTE = os.path.join(tmpj, "pendente.json")
+    job.RETOMA_MIN = 0.001
+    respostas = iter([False, False, True])
+    ia_mod.sondar_limite = lambda: next(respostas)
+    chamadas = []
+
+    async def rodar_falso(sm, dd, ids):
+        chamadas.append(ids)
+        if len(chamadas) == 1:
+            job.ESTADO["bloqueio"] = ia_situacao.MSG_LIMITE  # 1ª rodada bate no limite
+    job._rodar = rodar_falso
+    try:
+        job.iniciar(None, lambda t: t, ids=[7])
+        check(os.path.exists(job.ARQ_PENDENTE), "pendência gravada ao iniciar")
+        for _ in range(200):
+            await asyncio.sleep(0.05)
+            if len(chamadas) >= 2 and not job.rodando():
+                break
+        check(chamadas == [[7], [7]], f"parou no limite e retomou sozinho quando liberou ({chamadas})")
+        check(not os.path.exists(job.ARQ_PENDENTE), "pendência apagada ao terminar normal")
+        job._gravar_pendente([9], "rodando")  # simula reload do servidor no meio
+        check(job.retomar_pendente(None, lambda t: t), "startup acha a pendência")
+        job._espera.cancel()
+    finally:
+        job.ARQ_PENDENTE, job.RETOMA_MIN, ia_mod.sondar_limite, job._rodar = arq_orig, retoma_orig, sonda_orig, rodar_orig
+        shutil.rmtree(tmpj, ignore_errors=True)
+
+asyncio.run(_retomada())
+
 print()
 if falhas:
     print(f"{len(falhas)} FALHA(S)")

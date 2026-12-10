@@ -10,6 +10,7 @@ capítulos a Asura tem além do último que está na pasta e traduz em ordem, at
 `MAX_POR_RODADA` capítulos no total. O do Telegram tem preferência: se ele
 postar depois, o Sincronizar troca (ver `pipeline.limpar_apos_telegram`)."""
 import asyncio
+import json
 import os
 import re
 import unicodedata
@@ -31,16 +32,45 @@ MAX_POR_MANHWA_FORCADO = int(os.environ.get("TRADUCAO_MAX_POR_MANHWA_FORCADO", "
 SLUG_REVALIDA_DIAS = 7
 # Quantos manhwas traduzem ao mesmo tempo (cada um com o seu contexto da história).
 PARALELO = int(os.environ.get("TRADUCAO_PARALELO", "2"))
+# Limite de uso do Claude: de quantos em quantos minutos testa se liberou pra retomar.
+RETOMA_MIN = float(os.environ.get("TRADUCAO_RETOMA_MIN", "15"))
+# Pendência gravada em disco: sobrevive a reload do uvicorn / PC reiniciado.
+ARQ_PENDENTE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "pendente.json")
 
 
 def estado_vazio() -> dict:
     return {"rodando": False, "fase": None, "iniciado_em": None, "terminado_em": None,
             "manhwas": 0, "manhwa_atual": None, "capitulo_atual": None, "passo": None,
-            "traduzidos": [], "erros": [], "pulados": [], "mensagem": None, "bloqueio": None}
+            "traduzidos": [], "erros": [], "pulados": [], "mensagem": None, "bloqueio": None,
+            "retomar_em": None}
 
 
 ESTADO = estado_vazio()
 _tarefa: Optional[asyncio.Task] = None
+_espera: Optional[asyncio.Task] = None
+
+
+def _gravar_pendente(ids: Optional[list], motivo: str):
+    try:
+        with open(ARQ_PENDENTE, "w", encoding="utf-8") as f:
+            json.dump({"ids": ids, "motivo": motivo, "em": datetime.now(timezone.utc).isoformat()}, f)
+    except OSError:
+        pass
+
+
+def _ler_pendente() -> Optional[dict]:
+    try:
+        with open(ARQ_PENDENTE, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return None
+
+
+def _limpar_pendente():
+    try:
+        os.remove(ARQ_PENDENTE)
+    except OSError:
+        pass
 
 
 def _norm(s: str) -> str:
@@ -107,6 +137,9 @@ def iniciar(session_maker, download_dir_de: Callable[[str], str], ids: Optional[
     global _tarefa, ESTADO
     if _tarefa is not None and not _tarefa.done():
         return False
+    if _espera is not None and not _espera.done() and _espera is not asyncio.current_task():
+        _espera.cancel()  # iniciado à mão enquanto esperava o limite
+    _gravar_pendente(ids, "rodando")
     ESTADO = estado_vazio()
     ESTADO.update(rodando=True, fase="preparando", iniciado_em=datetime.now(timezone.utc).isoformat())
     _tarefa = asyncio.create_task(_executar(session_maker, download_dir_de, ids))
@@ -148,6 +181,49 @@ async def _executar(session_maker, download_dir_de, ids):
     finally:
         ESTADO.update(rodando=False, fase="concluido", manhwa_atual=None, capitulo_atual=None, passo=None,
                       terminado_em=datetime.now(timezone.utc).isoformat())
+        if ESTADO["bloqueio"] == ia_situacao.MSG_LIMITE:
+            _gravar_pendente(ids, "limite")
+            agendar_retomada(session_maker, download_dir_de, ids)
+        else:
+            _limpar_pendente()
+
+
+def agendar_retomada(session_maker, download_dir_de, ids, primeira_espera_min: Optional[float] = None):
+    """Espera o limite de uso do Claude liberar (testando a cada `RETOMA_MIN`) e
+    reinicia a fila — ela continua de onde parou, porque só pega os capítulos que
+    ainda não estão na pasta."""
+    global _espera
+    if _espera is not None and not _espera.done():
+        return
+    _espera = asyncio.create_task(_esperar_e_retomar(session_maker, download_dir_de, ids, primeira_espera_min))
+
+
+async def _esperar_e_retomar(session_maker, download_dir_de, ids, primeira_espera_min):
+    espera = RETOMA_MIN if primeira_espera_min is None else primeira_espera_min
+    while True:
+        ESTADO.update(fase="aguardando_limite",
+                      retomar_em=(datetime.now(timezone.utc) + timedelta(minutes=espera)).isoformat())
+        await asyncio.sleep(espera * 60)
+        espera = RETOMA_MIN
+        if rodando():
+            return
+        livre = await asyncio.to_thread(ia.sondar_limite)
+        if livre:
+            print("🈯 Limite do Claude liberou: retomando a tradução de onde parou.")
+            ESTADO["retomar_em"] = None
+            iniciar(session_maker, download_dir_de, ids)
+            return
+
+
+def retomar_pendente(session_maker, download_dir_de) -> bool:
+    """No startup: se a tradução foi interrompida (reload/PC reiniciado) ou parou no
+    limite de uso, volta sozinha (testando o limite antes)."""
+    p = _ler_pendente()
+    if not p:
+        return False
+    ESTADO.update(mensagem="Retomando a tradução interrompida.", bloqueio=None)
+    agendar_retomada(session_maker, download_dir_de, p.get("ids"), primeira_espera_min=0.5)
+    return True
 
 
 async def _rodar(session_maker, download_dir_de, ids):

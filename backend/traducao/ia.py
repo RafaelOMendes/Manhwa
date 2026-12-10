@@ -5,7 +5,7 @@ assinatura do usuário, pasta temporária, sem MCP, sem sessão gravada."""
 import json
 import os
 import subprocess
-from typing import List
+from typing import List, Optional
 
 import ia_situacao
 
@@ -244,3 +244,30 @@ def escolher_slug(titulo: str, candidatos: list) -> dict:
         raise ia_situacao._erro_geral(texto) or RuntimeError(texto[:300])
     out = dados.get("structured_output") or {}
     return {"nome_ingles": str(out.get("nome_ingles") or ""), "slug": str(out.get("slug") or "")}
+
+
+def sondar_limite() -> Optional[bool]:
+    """Chamada mínima ao `claude -p` pra saber se o limite de uso já liberou.
+    True = respondeu; False = ainda no limite (ou deslogado); None = outro erro."""
+    cmd = ia_situacao._cli()
+    if not cmd:
+        return None
+    args = [*cmd, "-p", "Responda só: OK", "--output-format", "json", "--strict-mcp-config",
+            "--no-session-persistence", "--disallowedTools",
+            "Bash,Edit,Write,Read,NotebookEdit,Glob,Grep,Task,WebSearch,WebFetch"]
+    try:
+        proc = subprocess.run(args, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                              timeout=180, stdin=subprocess.DEVNULL)
+    except Exception:
+        return None
+    texto = proc.stdout + "\n" + proc.stderr
+    try:
+        dados = json.loads(proc.stdout)
+        if isinstance(dados, list):
+            dados = next((e for e in reversed(dados) if isinstance(e, dict) and e.get("type") == "result"), {})
+        if not dados.get("is_error"):
+            return True
+        texto = str(dados.get("result") or dados.get("subtype")) + "\n" + proc.stderr
+    except Exception:
+        pass
+    return False if ia_situacao._erro_geral(texto) else None

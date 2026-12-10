@@ -95,6 +95,12 @@ async def lifespan(app: FastAPI):
             print(f"[startup] chapter_progress: {removidas} duplicata(s) removida(s)")
     except Exception as exc:
         log_error(exc, context="Limpeza de duplicatas de chapter_progress no startup")
+    # Tradução interrompida (reload/PC reiniciado) ou parada no limite do Claude: volta sozinha.
+    try:
+        if traducao_job.retomar_pendente(async_session_maker, _pasta_para_traducao):
+            print("🈯 Tradução pendente: retoma assim que o Claude responder.")
+    except Exception as exc:
+        log_error(exc, context="Retomar tradução pendente no startup")
     yield
     # Shutdown: limpeza (se necessário)
 

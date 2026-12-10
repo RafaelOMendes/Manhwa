@@ -30,9 +30,9 @@
     "semantic_hash": "7ef9f5edc693e896e11c7238d0f973ce"
   },
   "backend/main.py": {
-    "mtime": 1796666901.9847984,
-    "seen": 1796666988.3677146,
-    "ast_hash": "17c9ae4910159666f83cd262479078d0",
+    "mtime": 1796918836.4778457,
+    "seen": 1796918968.3286066,
+    "ast_hash": "994c095da1402b5843f8085094cc9694",
     "semantic_hash": ""
   },
   "backend/models.py": {
@@ -72,9 +72,9 @@
     "semantic_hash": ""
   },
   "frontend/components/ManhwaCard.tsx": {
-    "mtime": 1795480866.4558976,
-    "seen": 1795481009.907686,
-    "ast_hash": "dc90d21a9e42254f57bb077a50f93273",
+    "mtime": 1796918807.3480706,
+    "seen": 1796918968.3286066,
+    "ast_hash": "5883b97eb02d6687f359594ba9b74460",
     "semantic_hash": ""
   },
   "frontend/lib/api.ts": {
@@ -198,9 +198,9 @@
     "semantic_hash": ""
   },
   "mobile/src/components/ManhwaCard.tsx": {
-    "mtime": 1795483670.9067593,
-    "seen": 1795483882.6661417,
-    "ast_hash": "e878c14a71aad007954e55cfc357766a",
+    "mtime": 1796918807.5904498,
+    "seen": 1796918968.3286066,
+    "ast_hash": "ead3ae1043490714e718025c722cec85",
     "semantic_hash": ""
   },
   "mobile/src/components/ReaderHost.tsx": {
