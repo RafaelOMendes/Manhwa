@@ -102,6 +102,18 @@ try:
     check([len(l) for l in lotes] == [2, 2], f"lotes respeitam o máximo de falas ({[len(l) for l in lotes]})")
     lotes = list(pipeline._lotes(iter([{"falas": [0]}] * 7), 700, 3))
     check([len(l) for l in lotes] == [3, 3, 1], "lotes respeitam o máximo de capítulos")
+    print("exemplos da scan BR")
+    from traducao import referencia
+    en = [{"en": f"LINE {i}", "y": 0.1 + i * 0.1} for i in range(8)]
+    pt = [{"en": "CREDITOS", "y": 0.02}] + [{"en": f"FALA {i}", "y": 0.05 + 0.1 + i * 0.1 * 0.95} for i in range(8)]
+    par = referencia.alinhar(en, pt)
+    check([p["pt"] for p in par][:3] == ["FALA 0", "FALA 1", "FALA 2"] and len(par) >= 7,
+          f"casa as falas mesmo com página de crédito a mais ({len(par)} pares)")
+    check(referencia.par_limpo({"en": "WHERE ARE YOU GOING?", "pt": "PRA ONDE VOCÊ VAI?"}), "par bom fica")
+    check(not referencia.par_limpo({"en": "WHERE ARE YOU GOING NOW, SIR?", "pt": "ER."}), "par com OCR ruim sai")
+    locais = {248.0: "248.cbz", 249.0: "249.cbz", 250.0: "Capítulo 250.cbz", 251.0: "Capítulo 251.cbz"}
+    check(referencia.capitulos_br(locais, {"Capítulo 251.cbz"}, [248.0, 249.0, 250.0, 251.0]) == [250.0, 249.0],
+          "aprende dos 2 últimos capítulos BR (não dos do Claude)")
     if ocr.disponivel() and blocos:
         lidas = ocr.ler_blocos(Q, blocos)
         check("AMIGO" in lidas[0]["en"].upper(), f"OCR lê o balão já diagramado ({lidas[0]['en']!r})")

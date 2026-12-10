@@ -918,9 +918,9 @@
     "semantic_hash": ""
   },
   "backend/test_traducao.py": {
-    "mtime": 1796862811.7305627,
-    "seen": 1796863548.7280512,
-    "ast_hash": "3605f19a17c2e6aa9c7484abe855dc04",
+    "mtime": 1796899814.2104988,
+    "seen": 1796899905.8854527,
+    "ast_hash": "6060755152cc8b352abcc87572d10e4c",
     "semantic_hash": ""
   },
   "backend/traducao/__init__.py": {
@@ -948,9 +948,9 @@
     "semantic_hash": ""
   },
   "backend/traducao/ia.py": {
-    "mtime": 1796862735.1989796,
-    "seen": 1796862794.816465,
-    "ast_hash": "4bfbd9ab46148d0d6fafea1d039b41ad",
+    "mtime": 1796899880.2218063,
+    "seen": 1796899905.8854527,
+    "ast_hash": "3f8568cbc4262542d07c5c73b8bec4da",
     "semantic_hash": ""
   },
   "backend/traducao/job.py": {
@@ -960,9 +960,9 @@
     "semantic_hash": ""
   },
   "backend/traducao/pipeline.py": {
-    "mtime": 1796864164.0629249,
-    "seen": 1796864385.4303875,
-    "ast_hash": "242ec603ca7c88173cc887b59a01b9ab",
+    "mtime": 1796899805.9662304,
+    "seen": 1796899905.8854527,
+    "ast_hash": "b35606687176b7a62802a596e2187297",
     "semantic_hash": ""
   },
   "painel/components/TraducaoSection.tsx": {
@@ -1017,6 +1017,12 @@
     "mtime": 1796864285.6623106,
     "seen": 1796864385.4313915,
     "ast_hash": "34e1d0c6beb173db7ce6d14441f9596e",
+    "semantic_hash": ""
+  },
+  "backend/traducao/referencia.py": {
+    "mtime": 1796899828.931954,
+    "seen": 1796899905.8854527,
+    "ast_hash": "3a48dfb84a1fbb66444d285818ae4f02",
     "semantic_hash": ""
   },
   "frontend/package-lock.json": {

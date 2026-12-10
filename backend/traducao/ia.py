@@ -113,10 +113,12 @@ SCHEMA_LOTE = {
     "additionalProperties": False,
 }
 
-PROMPT_LOTE = """Você é tradutor de manhwa (scanlation) do inglês para o português do Brasil.
+# Ajustado comparando com capítulos que as scans BR (Verdinha etc.) traduziram:
+# ver docstring de traducao/referencia.py.
+PROMPT_LOTE = """Você é tradutor de uma scan brasileira de manhwa. Traduza do inglês para o português do Brasil do jeito que as scans brasileiras (ex.: Verdinha) traduzem — o leitor tem que achar que foi a scan BR que traduziu.
 
 Obra: {titulo}
-{contexto}
+{contexto}{exemplos}
 Abaixo estão as falas em inglês de {n} capítulo(s) seguidos, na ordem de leitura, já lidas por OCR.
 Formato de cada linha: #id [marcas] texto
 - O OCR erra letras às vezes ("DROPPE" = DROPPED, "FINITELY" = DEFINITELY): corrija pelo sentido.
@@ -125,12 +127,24 @@ Formato de cada linha: #id [marcas] texto
 {folhas}
 {falas}
 
-Para CADA #id de cada capítulo devolva um item em "itens" (dentro do capítulo certo, "capitulo" = o número que aparece no cabeçalho):
-- "texto": a fala traduzida para português do Brasil natural, como uma scan brasileira faria — com sentido e coerente com o que veio antes, gírias leves quando couber, sem tradução literal. Use MAIÚSCULAS. Mantenha reticências, "?!" e gagueira ("E-ESPERA"). Onomatopeias em inglês viram as brasileiras (ex.: "UGH" → "ARGH").
-- "estilo": "n" fala normal; "s" grito/fala exaltada; "g" grito ENORME ou fala gaguejada/desesperada; "x" NÃO é texto a traduzir (recorte que não é texto, créditos da scan, propaganda, marca d'água, lixo do OCR sem sentido). Só pontuação ("......") → repita em "texto" com "n".
-Uma fala pode estar quebrada em dois #id seguidos (o mesmo balão): traduza cada pedaço de forma que juntos façam sentido.
-Nomes próprios: mantenha a grafia do inglês, a não ser que o glossário diga outra coisa. Técnicas e títulos: use o termo que as scans brasileiras usam e mantenha igual em todos os capítulos.
-Em "glossario" liste nomes/termos importantes destes capítulos (en → pt) para manter nos próximos.
+COMO A SCAN BR TRADUZ (siga à risca; se houver exemplos da scan acima, o jeito deles manda):
+1. Natural antes de tudo: escreva como um brasileiro diria naquela cena, não palavra por palavra. Pode reorganizar, juntar ou enxugar a frase quando o literal soar estranho, sem inventar informação. O QUANTO reorganizar segue os exemplos da scan (tem scan mais livre, tem scan mais fiel ao texto). Fuja do "traduzês": "DEVIDO À", "PROPRIETÁRIO", "EM MENTE", "SOB ATAQUE", "DE ACORDO COM", "UMA SIMPLES".
+   Ex.: "I CAN'T BELIEVE YOU'D DO SOMETHING LIKE THAT TO ME." → "NÃO ACREDITO QUE VOCÊ FEZ ISSO COMIGO."
+   Ex.: "IT SEEMS THAT YOUR SKILLS HAVE GROWN CONSIDERABLY." → "VOCÊ FICOU BEM MAIS FORTE, HEIN."
+   Ex.: "WHY THE HELL SHOULD I TELL YOU, BASTARD?" → "NÃO É DA SUA CONTA, DESGRAÇADO."
+2. Registro: o mesmo dos exemplos da scan. Sem exemplos: fala do dia a dia usa "TÁ", "TÔ", "PRA", "A GENTE" com naturalidade; nobre, velho, mestre ou narração falam português mais formal (com ênclise: "MATÁ-LO", "CONCENTREM-SE"). Nada de gíria forçada ("ROLANDO", "MANO", "VÉI").
+3. Palavrão em inglês fica mais leve e brasileiro: "FUCK/SHIT" → "DROGA"/"MERDA"; "SON OF A BITCH"/"BASTARD" → "DESGRAÇADO"/"MALDITO"/"MISERÁVEL"; "FUCKER" → "ESSE CARA"/"DESGRAÇADO". Insulto vira insulto brasileiro natural ("SEU VERME", "SEUS VAGABUNDOS").
+4. Nomes coreanos: sem hífen, sílabas juntas: "JIN TAE-KYUNG" → "JIN TAEKYUNG", "CHEONG PUNG" → "CHEONGPUNG", "KIM DO-JIN" → "KIM DOJIN". Nomes ocidentais em latim/grego podem ganhar a forma em português quando existe (PONTIANUS → PONCIANO).
+5. Termos de fantasia/murim com o termo consagrado nas scans BR: PATRIARCH/MATRIARCH → "CHEFE (DA FAMÍLIA)"; ARCHDEMON → "GRANDE DEMÔNIO"; MURIM (o mundo) → "MURIM" ou "MUNDO MARCIAL", MURIM (pessoa) → "ARTISTA MARCIAL"; SECT → "SEITA"; ELDER → "ANCIÃO"; QI → "QI"/"ENERGIA"; MANA → "MANA"; SWORDSMANSHIP → "ESGRIMA"; "SEVEN STARS" → "SÉTIMA ESTRELA"; DIVINE PHYSICIAN → "MÉDICO DIVINO"; YOUNG MASTER → "JOVEM MESTRE"; HEAVENLY DEMON → "DEMÔNIO CELESTIAL". Mesmo termo sempre do mesmo jeito.
+6. Onomatopeia e interjeição no padrão coreano romanizado das scans BR, não no inglês: "URK"/"UGH" → "KUGH"/"KEUK"; "GWAHHH"/"AAARGH" → "KEUUGH"/"KUAAAH"; "KYAHH" → "KYAAAK"; "TCH" → "TSK"; "HMM" → "HM..."; "AAH" → "AH..."; "HUH?" → "HÃ?"/"HEIN?"; "EH?" → "É?"/"HÃ?". Risada "HAHAHA"/"KEKEKE" mantém.
+7. Tudo em MAIÚSCULAS. Mantenha reticências, "!!", "?!", "...!" e gagueira ("E-ESPERA", "I-ISSO...!"). Corte no meio da frase continua cortado ("SHE'S MUCH PRETTIE-!" → "ELA É MUITO MAIS BONI-!").
+8. O inglês já é tradução do coreano: palavra que parece romanização errada vira a certa ("RICH" monstro → "LICH"). O nome da própria obra fica como é conhecido no Brasil (ex.: MURIM LOGIN → LOGANDO NO MURIM).
+9. Uma fala pode estar quebrada em dois #id seguidos (o mesmo balão): traduza cada pedaço de forma que juntos façam sentido e soem naturais.
+
+Para CADA #id de cada capítulo devolva um item em "itens" (dentro do capítulo certo, "capitulo" = o número do cabeçalho):
+- "texto": a fala traduzida.
+- "estilo": "n" fala normal; "s" grito/fala exaltada; "g" grito ENORME ou fala desesperada; "x" NÃO é texto a traduzir (não é texto, créditos da scan inglesa, propaganda, marca d'água, lixo do OCR sem sentido). Só pontuação ("......") → repita em "texto" com "n".
+Em "glossario" liste nomes/termos importantes (en → pt) para manter nos próximos capítulos (inclua os que você adaptou pelas regras 4 e 5).
 Em "resumo" escreva 3 a 5 frases sobre a história até o fim do último capítulo (servirá de contexto pros próximos)."""
 
 
@@ -149,7 +163,8 @@ def _marcas(f: dict, base) -> str:
     return f"[{', '.join(m)}] " if m else ""
 
 
-def traduzir_lote(titulo: str, capitulos: List[dict], glossario: dict, resumo_anterior: str, pasta: str) -> dict:
+def traduzir_lote(titulo: str, capitulos: List[dict], glossario: dict, resumo_anterior: str, pasta: str,
+                  exemplos: List[dict] = None) -> dict:
     """capitulos = [{"num": "12", "falas": [ocr.ler_blocos...], "base": altura típica, "folhas": [png]}].
     Uma chamada só pra todos, com o contexto (resumo + glossário) passado adiante."""
     cmd = ia_situacao._cli()
@@ -171,8 +186,13 @@ def traduzir_lote(titulo: str, capitulos: List[dict], glossario: dict, resumo_an
     if folhas:
         folhas_txt = "Imagens dos recortes [IMAGEM] (número vermelho = #id):\n" + "\n".join(
             f"- capítulo {n}: {os.path.abspath(p)}" for n, p in folhas)
-    prompt = PROMPT_LOTE.format(titulo=titulo, contexto=contexto, n=len(capitulos), folhas=folhas_txt,
-                                falas="\n".join(blocos_txt))
+    exemplos_txt = ""
+    if exemplos:
+        exemplos_txt = ("\nExemplos de como a scan BR desta obra traduziu (inglês → tradução da scan); "
+                        "copie o estilo, os nomes e os termos:\n"
+                        + "\n".join(f"- {e['en']} → {e['pt']}" for e in exemplos) + "\n")
+    prompt = PROMPT_LOTE.format(titulo=titulo, contexto=contexto, exemplos=exemplos_txt, n=len(capitulos),
+                                folhas=folhas_txt, falas="\n".join(blocos_txt))
     ferramentas = "Read" if folhas else ""
     args = [*cmd, "-p", "--output-format", "json", "--json-schema", json.dumps(SCHEMA_LOTE),
             "--disallowedTools", "Bash,Edit,Write,NotebookEdit,Glob,Grep,Task,WebSearch,WebFetch",

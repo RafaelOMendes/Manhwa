@@ -19,7 +19,7 @@ from PIL import Image
 
 import threading
 
-from . import asura, deteccao, diagramacao, ia, ocr
+from . import asura, deteccao, diagramacao, ia, ocr, referencia
 
 REGISTRO = ".traducao_claude.json"
 MARCA = "Tradução Claude (Asura EN)"
@@ -230,6 +230,31 @@ def finalizar(titulo: str, pasta: str, slug: str, prep: dict, itens: dict) -> di
     return {"cap": prep["n"], "arquivo": nome, "falas": len(itens), "log": log}
 
 
+def exemplos_da_scan(pasta: str, slug: str, passo=None) -> list:
+    """Pares inglês → tradução da scan BR (do último capítulo BR da pasta), pro
+    prompt copiar nomes/termos/tom. Calcula uma vez e guarda no registro."""
+    reg = ler_registro(pasta)
+    if "exemplos" in reg:
+        return reg["exemplos"]
+    exemplos, caps = [], []
+    try:
+        locais = capitulos_locais(pasta)
+        caps = referencia.capitulos_br(locais, set(reg["arquivos"]), asura.capitulos(slug))
+        for cap in sorted(caps):
+            if passo:
+                passo(f"aprendendo o estilo da scan BR (cap. {_num(cap)})")
+            exemplos += referencia.extrair(os.path.join(pasta, locais[cap]), slug, cap)
+    except Exception as exc:  # sem exemplos a tradução segue (só com as regras do prompt)
+        from error_logger import log_error
+        log_error(exc, context="Tradução: exemplos da scan BR")
+        return []
+    with _trava_registro:
+        reg = ler_registro(pasta)
+        reg["exemplos"], reg["exemplos_caps"] = exemplos, caps
+        gravar_registro(pasta, reg)
+    return exemplos
+
+
 def _lotes(preps_iter, max_falas: int, max_caps: int):
     lote, falas = [], 0
     for p in preps_iter:
@@ -281,6 +306,7 @@ def traduzir_capitulos(titulo: str, pasta: str, slug: str, nums: list, progresso
                 passo(f"lendo os balões (OCR) — {len(feitos)}/{len(nums)} prontos")
                 yield f.result()
         pendentes = []
+        exemplos = exemplos_da_scan(pasta, slug, passo)
         try:
             for lote in _lotes(preps(), max_falas, max_caps):
                 if continuar and not continuar():
@@ -289,7 +315,7 @@ def traduzir_capitulos(titulo: str, pasta: str, slug: str, nums: list, progresso
                 caps = ", ".join(p["num"] for p in lote)
                 duv = sum(len(p["folhas"]) for p in lote)
                 passo(f"traduzindo cap. {caps} ({sum(len(p['falas']) for p in lote)} falas, {duv} imagem(ns))")
-                out = ia.traduzir_lote(titulo, lote, reg["glossario"], reg.get("resumo", ""), tmp)
+                out = ia.traduzir_lote(titulo, lote, reg["glossario"], reg.get("resumo", ""), tmp, exemplos)
                 por_cap = {str(c.get("capitulo")).strip(): c.get("itens") for c in out.get("capitulos", [])}
                 _contexto(pasta, out)
                 for p in lote:
