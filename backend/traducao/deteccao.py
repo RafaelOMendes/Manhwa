@@ -5,7 +5,7 @@ Balão claro: componente de fundo branco cujos "buracos" são letras escuras.
 Balão escuro: o inverso. Os buracos com tamanho e cor de letra são agrupados
 por dilatação em blocos (um por balão/fala)."""
 import os
-from typing import List
+from typing import List, Optional
 
 import cv2
 import numpy as np
@@ -121,11 +121,15 @@ def detectar_blocos(Q: np.ndarray, passo: int = 6000, sobra: int = 1500) -> List
     return saida
 
 
-def folhas_de_leitura(Q: np.ndarray, blocos: List[list], pasta: str, prefixo: str = "folha") -> List[str]:
-    """Montagens com o recorte de cada bloco numerado, pra IA ler. Devolve os caminhos."""
+def folhas_de_leitura(Q: np.ndarray, blocos: List[list], pasta: str, prefixo: str = "folha",
+                      ids: Optional[List[int]] = None) -> List[str]:
+    """Montagens com o recorte de cada bloco numerado, pra IA ler. Devolve os caminhos.
+    `ids`: só esses blocos (o número no recorte continua o índice original)."""
     H, W = Q.shape[:2]
     tiles = []
     for i, (x0, y0, x1, y1, _) in enumerate(blocos):
+        if ids is not None and i not in ids:
+            continue
         m = 25
         c = Q[max(0, y0 - m):y1 + m, max(0, x0 - m):min(W, x1 + m)].copy()
         s = min(1.0, 560 / c.shape[1])

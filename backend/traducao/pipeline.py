@@ -17,10 +17,13 @@ import cv2
 import numpy as np
 from PIL import Image
 
-from . import asura, deteccao, diagramacao, ia
+import threading
+
+from . import asura, deteccao, diagramacao, ia, ocr
 
 REGISTRO = ".traducao_claude.json"
 MARCA = "Tradução Claude (Asura EN)"
+_trava_registro = threading.Lock()
 
 
 def numero_capitulo(nome: str):
@@ -124,6 +127,197 @@ def _comicinfo(pasta: str, serie: str, n: float, url: str) -> str:
             f"  <Title>Capítulo {num}</Title>\n  <Series>{escape(serie)}</Series>\n"
             f"  <Number>{num}</Number>\n  <Web>{escape(url)}</Web>\n  <Notes>{MARCA}</Notes>\n</ComicInfo>\n")
 
+
+def _baixar_tira(slug: str, n: float):
+    urls = asura.paginas(slug, n)
+    if not urls:
+        raise RuntimeError("capítulo sem páginas na Asura")
+    imgs = []
+    for u in urls:
+        im = Image.open(io.BytesIO(asura.baixar_imagem(u))).convert("RGB")
+        imgs.append(cv2.cvtColor(np.array(im), cv2.COLOR_RGB2BGR))
+    return deteccao.montar_tira(imgs)
+
+
+def _num(n: float) -> str:
+    return str(int(n)) if float(n).is_integer() else str(n)
+
+
+def _gravar_cbz(titulo: str, pasta: str, slug: str, n: float, Q, limites, falas: int) -> str:
+    os.makedirs(pasta, exist_ok=True)
+    nome = nome_arquivo(pasta, n)
+    destino = os.path.join(pasta, nome)
+    url = f"{asura.BASE}/comics/{slug}/chapter/{_num(n)}"
+    prm = [cv2.IMWRITE_JPEG_QUALITY, 95]
+    if hasattr(cv2, "IMWRITE_JPEG_SAMPLING_FACTOR"):
+        prm += [cv2.IMWRITE_JPEG_SAMPLING_FACTOR, cv2.IMWRITE_JPEG_SAMPLING_FACTOR_444]
+    tmp_cbz = destino + ".part"
+    with zipfile.ZipFile(tmp_cbz, "w", zipfile.ZIP_STORED) as z:
+        k = 0
+        for a, b in zip(limites[:-1], limites[1:]):
+            if b <= a:
+                continue
+            k += 1
+            ok, buf = cv2.imencode(".jpg", Q[a:b], prm)
+            z.writestr(f"{k:03d}.jpg", buf.tobytes())
+        z.writestr("ComicInfo.xml", _comicinfo(pasta, titulo, n, url).encode("utf-8"))
+    os.replace(tmp_cbz, destino)
+    with _trava_registro:
+        reg = ler_registro(pasta)
+        reg["arquivos"][nome] = {"cap": n, "slug": slug, "tamanho": os.path.getsize(destino),
+                                 "data": datetime.now(timezone.utc).isoformat(), "falas": falas}
+        gravar_registro(pasta, reg)
+    return nome
+
+
+def _contexto(pasta: str, out: dict):
+    """Junta o glossário e o resumo que a IA devolveu ao registro da pasta."""
+    with _trava_registro:
+        reg = ler_registro(pasta)
+        for g in out.get("glossario", []) or []:
+            if g.get("en") and g.get("pt"):
+                reg["glossario"][g["en"]] = g["pt"]
+        if len(reg["glossario"]) > 150:
+            reg["glossario"] = dict(list(reg["glossario"].items())[-150:])
+        reg["resumo"] = out.get("resumo") or reg.get("resumo", "")
+        gravar_registro(pasta, reg)
+
+
+def _itens(lista) -> dict:
+    itens = {}
+    for it in lista or []:
+        try:
+            itens[int(it["id"])] = (str(it.get("texto") or ""), it.get("estilo") or "n")
+        except (KeyError, ValueError, TypeError):
+            continue
+    return itens
+
+
+# ---------------------------------------------------------------- modo OCR (padrão)
+# Lê o inglês localmente e manda só texto (e a imagem das falas duvidosas) pro
+# Claude, vários capítulos por chamada. Baixar/ler/diagramar roda em threads
+# enquanto a IA traduz o lote anterior.
+
+def modo() -> str:
+    m = os.environ.get("TRADUCAO_MODO", "ocr")
+    return "ocr" if m == "ocr" and ocr.disponivel() else "imagem"
+
+
+def preparar(slug: str, n: float, tmp: str) -> dict:
+    """Baixa, acha os balões e lê o inglês. A tira fica num .npy (libera a memória)."""
+    Q, limites = _baixar_tira(slug, n)
+    blocos = deteccao.detectar_blocos(Q)
+    falas = ocr.ler_blocos(Q, blocos)
+    duvidas = [f["id"] for f in falas if f["duvida"]]
+    num = _num(n)
+    folhas = deteccao.folhas_de_leitura(Q, blocos, tmp, prefixo=f"c{num}_", ids=duvidas) if duvidas else []
+    caminho = os.path.join(tmp, f"tira_{num}.npy")
+    np.save(caminho, Q)
+    return {"n": n, "num": num, "tira": caminho, "limites": limites, "blocos": blocos, "falas": falas,
+            "base": ocr.tamanho_relativo(falas), "folhas": folhas}
+
+
+def finalizar(titulo: str, pasta: str, slug: str, prep: dict, itens: dict) -> dict:
+    Q = np.load(prep["tira"])
+    log = diagramacao.diagramar(Q, prep["blocos"], itens)
+    nome = _gravar_cbz(titulo, pasta, slug, prep["n"], Q, prep["limites"], len(itens))
+    del Q
+    try:
+        os.remove(prep["tira"])
+    except OSError:
+        pass
+    return {"cap": prep["n"], "arquivo": nome, "falas": len(itens), "log": log}
+
+
+def _lotes(preps_iter, max_falas: int, max_caps: int):
+    lote, falas = [], 0
+    for p in preps_iter:
+        if lote and (falas + len(p["falas"]) > max_falas or len(lote) >= max_caps):
+            yield lote
+            lote, falas = [], 0
+        lote.append(p)
+        falas += len(p["falas"])
+    if lote:
+        yield lote
+
+
+def traduzir_capitulos(titulo: str, pasta: str, slug: str, nums: list, progresso=None,
+                       ao_terminar=None, continuar=None) -> list:
+    """Traduz vários capítulos em ordem, em lotes (contexto passa de um lote pro outro).
+    `ao_terminar(resultado)` é chamado a cada capítulo gravado; `continuar()` False = para
+    antes do próximo lote. Erro de IA sobe (o job decide se é bloqueio)."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    def passo(t):
+        if progresso:
+            progresso(t)
+    if modo() != "ocr":
+        feitos = []
+        for n in nums:
+            if continuar and not continuar():
+                break
+            r = traduzir_capitulo(titulo, pasta, slug, n, progresso)
+            r["cap"] = n
+            feitos.append(r)
+            if ao_terminar:
+                ao_terminar(r)
+        return feitos
+    max_falas = int(os.environ.get("TRADUCAO_LOTE_FALAS", "700"))
+    max_caps = int(os.environ.get("TRADUCAO_LOTE_CAPS", "5"))
+    preparo = int(os.environ.get("TRADUCAO_THREADS_PREPARO", "2"))
+    feitos = []
+    with tempfile.TemporaryDirectory(prefix="manhwa_trad_") as tmp, \
+            ThreadPoolExecutor(preparo) as pool_prep, ThreadPoolExecutor(2) as pool_fim:
+        # preparo adiantado, mas no máximo ~2 lotes à frente (cada tira ocupa disco)
+        futuros = [pool_prep.submit(preparar, slug, n, tmp) for n in nums[:max_caps * 2]]
+        resto = list(nums[max_caps * 2:])
+
+        def preps():
+            while futuros:
+                f = futuros.pop(0)
+                if resto:
+                    futuros.append(pool_prep.submit(preparar, slug, resto.pop(0), tmp))
+                passo(f"lendo os balões (OCR) — {len(feitos)}/{len(nums)} prontos")
+                yield f.result()
+        pendentes = []
+        try:
+            for lote in _lotes(preps(), max_falas, max_caps):
+                if continuar and not continuar():
+                    break
+                reg = ler_registro(pasta)
+                caps = ", ".join(p["num"] for p in lote)
+                duv = sum(len(p["folhas"]) for p in lote)
+                passo(f"traduzindo cap. {caps} ({sum(len(p['falas']) for p in lote)} falas, {duv} imagem(ns))")
+                out = ia.traduzir_lote(titulo, lote, reg["glossario"], reg.get("resumo", ""), tmp)
+                por_cap = {str(c.get("capitulo")).strip(): c.get("itens") for c in out.get("capitulos", [])}
+                _contexto(pasta, out)
+                for p in lote:
+                    itens = _itens(por_cap.get(p["num"]))
+                    if not itens and p["falas"]:
+                        raise RuntimeError(f"a IA não devolveu o capítulo {p['num']}")
+                    pendentes.append(pool_fim.submit(finalizar, titulo, pasta, slug, p, itens))
+                while pendentes and pendentes[0].done():
+                    r = pendentes.pop(0).result()
+                    feitos.append(r)
+                    if ao_terminar:
+                        ao_terminar(r)
+        finally:
+            for f in futuros:
+                f.cancel()
+            for f in pendentes:
+                try:
+                    r = f.result()
+                except Exception as exc:  # não esconde o erro original (se houver)
+                    from error_logger import log_error
+                    log_error(exc, context="Tradução: gravar capítulo")
+                    continue
+                feitos.append(r)
+                if ao_terminar:
+                    ao_terminar(r)
+    return feitos
+
+
+# ---------------------------------------------------------------- modo imagem (antigo)
 
 def traduzir_capitulo(titulo: str, pasta: str, slug: str, n: float, progresso=None) -> dict:
     """Baixa, traduz, diagrama e grava. Devolve {arquivo, falas, log}."""

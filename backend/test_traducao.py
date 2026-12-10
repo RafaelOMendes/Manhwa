@@ -38,6 +38,8 @@ check(not job.elegivel(True, False, {"fonte_status": "parado", "ultimo_post_at":
       "20 dias sem capítulo não entra")
 check(not job.elegivel(True, False, {"fonte_status": "ok", "ultimo_post_at": None}, AGORA), "sem data não entra")
 
+check(job.limite_por_manhwa(True) > job.limite_por_manhwa(False), "forçar Asura traduz mais por rodada")
+
 print("números e nomes")
 check(pipeline.numero_capitulo("Capítulo 252.cbz") == 252, "Capítulo N")
 check(pipeline.numero_capitulo("Chapter 160.cbz") == 160, "Chapter N")
@@ -85,6 +87,24 @@ try:
         check(log and "px" in log[0], f"escreve o português ({log})")
         folhas = deteccao.folhas_de_leitura(Q, blocos, tmp)
         check(len(folhas) == 1 and os.path.exists(folhas[0]), "gera a folha de leitura")
+        folhas = deteccao.folhas_de_leitura(Q, blocos, tmp, prefixo="d", ids=[])
+        check(folhas == [], "folha só das falas duvidosas: nenhuma duvidosa, nenhuma folha")
+
+    print("tradução em lote (OCR)")
+    from traducao import ia, ocr
+    check(ocr._parece_lixo("AF DoE to M= JUST ue"), "OCR com minúsculas no meio = lixo")
+    check(not ocr._parece_lixo("COME ON! DON'T JUST RUN AWAY!"), "fala normal não é lixo")
+    check(not ocr._parece_lixo("......"), "só reticências é fala válida")
+    m = ia._marcas({"escuro": True, "alt": 30, "duvida": True}, 15)
+    check(m == "[escuro, enorme, IMAGEM] ", f"marcas pro Claude ({m})")
+    preps = [{"falas": [0] * n} for n in (300, 300, 300, 50)]
+    lotes = list(pipeline._lotes(iter(preps), 700, 5))
+    check([len(l) for l in lotes] == [2, 2], f"lotes respeitam o máximo de falas ({[len(l) for l in lotes]})")
+    lotes = list(pipeline._lotes(iter([{"falas": [0]}] * 7), 700, 3))
+    check([len(l) for l in lotes] == [3, 3, 1], "lotes respeitam o máximo de capítulos")
+    if ocr.disponivel() and blocos:
+        lidas = ocr.ler_blocos(Q, blocos)
+        check("AMIGO" in lidas[0]["en"].upper(), f"OCR lê o balão já diagramado ({lidas[0]['en']!r})")
 finally:
     shutil.rmtree(tmp, ignore_errors=True)
 
