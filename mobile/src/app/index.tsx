@@ -1,8 +1,8 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { View, Text, TouchableOpacity, FlatList, ActivityIndicator, ScrollView, StyleSheet, Pressable, Animated, Easing, Dimensions } from 'react-native';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { View, Text, TouchableOpacity, FlatList, ActivityIndicator, ScrollView, StyleSheet, Pressable, Animated, Easing, Dimensions, TextInput } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect } from 'expo-router';
-import { BookOpen, Plus, Download, CheckCircle, XCircle, WifiOff, RefreshCw, RotateCw, FolderDown } from 'lucide-react-native';
+import { BookOpen, Plus, Download, CheckCircle, XCircle, WifiOff, RefreshCw, RotateCw, FolderDown, Search, X } from 'lucide-react-native';
 import ManhwaCard from '../components/ManhwaCard';
 import AddManhwaModal from '../components/AddManhwaModal';
 import { Manhwa } from '../types/manhwa';
@@ -18,6 +18,7 @@ import {
 import { drainQueue } from '../lib/sync-queue';
 import { checkConnectivity } from '../lib/connectivity';
 import { APP_VERSION } from '../lib/version';
+import { buildSearchIndex, searchIndex } from '../lib/search';
 
 const FILTERS = [
     { id: 'all', label: 'Todos' },
@@ -77,6 +78,22 @@ export default function Home() {
     const [isLoading, setIsLoading] = useState(true);
     const [isOffline, setIsOffline] = useState(false);
     const [isReconnecting, setIsReconnecting] = useState(false);
+    const [query, setQuery] = useState('');
+    const [debouncedQuery, setDebouncedQuery] = useState('');
+
+    // Busca (src/lib/search.ts): roda só no aparelho, em cima da lista da home, então
+    // offline procura entre os manhwas baixados (os mesmos que a home mostra offline).
+    // Espera o usuário parar de digitar um instante antes de recalcular.
+    useEffect(() => {
+        const t = setTimeout(() => setDebouncedQuery(query), 150);
+        return () => clearTimeout(t);
+    }, [query]);
+    const searchIdx = useMemo(() => buildSearchIndex(manhwas, m => m.title), [manhwas]);
+    const isSearching = debouncedQuery.trim() !== '';
+    const searchResults = useMemo(
+        () => (isSearching ? searchIndex(searchIdx, debouncedQuery) : []),
+        [searchIdx, debouncedQuery, isSearching],
+    );
 
     // Espelho do isOffline pra ler o valor atual dentro de callbacks estáveis
     // (o useCallback captura o state do render em que foi criado).
@@ -306,6 +323,7 @@ export default function Home() {
             })
             .sort(byRecent);
     })();
+    const visibleManhwas = isSearching ? searchResults : filteredManhwas;
 
     const renderHeader = () => (
         <View className="mb-4 mt-4 px-4">
@@ -350,6 +368,36 @@ export default function Home() {
                 </View>
             )}
 
+            {/* Busca: procura em TODOS os manhwas da lista (ignora a aba), PT ou EN,
+                tolerante a erro de digitação. */}
+            <View className="flex-row items-center mb-4 px-3 rounded-lg bg-[#1f1c1c] border border-gray-800">
+                <Search size={18} color="#6b7280" />
+                <TextInput
+                    value={query}
+                    onChangeText={setQuery}
+                    placeholder="Buscar manhwa (português ou inglês)..."
+                    placeholderTextColor="#6b7280"
+                    autoCorrect={false}
+                    autoCapitalize="none"
+                    returnKeyType="search"
+                    className="flex-1 text-white text-sm py-2.5 px-2"
+                />
+                {query !== '' && (
+                    <TouchableOpacity onPress={() => setQuery('')} hitSlop={10} accessibilityLabel="Limpar busca">
+                        <X size={18} color="#9ca3af" />
+                    </TouchableOpacity>
+                )}
+            </View>
+
+            {isSearching ? (
+                <Text className="text-sm text-gray-400 mb-2">
+                    {searchResults.length === 0
+                        ? 'Nenhum resultado'
+                        : `${searchResults.length} resultado${searchResults.length === 1 ? '' : 's'}`}
+                    {' para '}
+                    <Text className="text-white">{`"${debouncedQuery.trim()}"`}</Text>
+                </Text>
+            ) : (<>
             {/* Horizontal filter tabs — igual à web */}
             <ScrollView
                 horizontal
@@ -406,6 +454,7 @@ export default function Home() {
                     </>
                 )}
             </View>
+            </>)}
         </View>
     );
 
@@ -413,10 +462,14 @@ export default function Home() {
         <SafeAreaView className="flex-1 bg-[#262525]">
             {/* Card grid — 2 colunas igual à web */}
             <FlatList
-                data={filteredManhwas}
+                data={visibleManhwas}
                 keyExtractor={(item) => item.id.toString()}
                 numColumns={2}
-                ListHeaderComponent={renderHeader}
+                // Elemento (não a função): com a função o cabeçalho remontaria a cada
+                // render e o campo de busca perderia o foco a cada letra digitada.
+                ListHeaderComponent={renderHeader()}
+                keyboardShouldPersistTaps="handled"
+                keyboardDismissMode="on-drag"
                 contentContainerStyle={{ paddingBottom: 100 }}
                 columnWrapperStyle={{ paddingHorizontal: 12, gap: 10, justifyContent: 'flex-start' }}
                 ListEmptyComponent={() =>
@@ -424,7 +477,11 @@ export default function Home() {
                         <View className="items-center py-16 px-4">
                             <BookOpen size={48} color="#4b5563" style={{ marginBottom: 16 }} />
                             <Text className="text-gray-400 text-lg text-center">
-                                Nenhum manhwa encontrado. Adicione seu primeiro manhwa!
+                                {isSearching
+                                    ? (isOffline
+                                        ? 'Nenhum manhwa baixado parecido com essa busca.'
+                                        : 'Nenhum manhwa parecido com essa busca.')
+                                    : 'Nenhum manhwa encontrado. Adicione seu primeiro manhwa!'}
                             </Text>
                         </View>
                     ) : (

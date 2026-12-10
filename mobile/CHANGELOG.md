@@ -4,6 +4,13 @@ Versões entregues via `eas update` (branch `preview`). Bumpar `APP_VERSION` em
 `src/lib/version.ts` a cada entrega (NÃO mexer no `expo.version` do `app.json`
 — ver `AGENTS.md`).
 
+## 1.8.0
+
+- Home: **busca de manhwas** no topo. Aceita português ou inglês, sem acento, com erro de digitação,
+  palavra incompleta ou grudada ("sololeveling"), e acha título só em inglês buscando em português
+  ("mestre domador" → Taming Master). Procura em todos os manhwas (ignora a aba) e mostra do mais
+  parecido ao menos; busca toda errada não traz nada. Roda no aparelho: **offline procura entre os baixados**.
+
 ## 1.7.1
 
 - Downloads: o acordeão "Não iniciados" fica logo abaixo do botão **Baixar tudo**, antes da lista.

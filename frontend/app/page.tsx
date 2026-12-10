@@ -1,10 +1,11 @@
 'use client'
 
-import { useState, useEffect } from 'react'
-import { BookOpen, Download, Loader2, CheckCircle, XCircle, LayoutDashboard } from 'lucide-react'
+import { useState, useEffect, useMemo } from 'react'
+import { BookOpen, Download, Loader2, CheckCircle, XCircle, LayoutDashboard, Search, X } from 'lucide-react'
 import ManhwaCard from '@/components/ManhwaCard'
 import { Manhwa } from '@/types/manhwa'
 import { API_BASE, PAINEL_URL, authHeaders } from '@/lib/api'
+import { buildSearchIndex, searchIndex } from '@/lib/search'
 
 export default function Home() {
     const [manhwas, setManhwas] = useState<Manhwa[]>([])
@@ -15,6 +16,20 @@ export default function Home() {
     const [showOnlyMoreThan80Chapters, setShowOnlyMoreThan80Chapters] = useState(false)
     const [isSyncing, setIsSyncing] = useState(false)
     const [syncResult, setSyncResult] = useState<{ success: boolean; message: string } | null>(null)
+    const [query, setQuery] = useState('')
+    const [debouncedQuery, setDebouncedQuery] = useState('')
+
+    // Busca: espera o usuário parar de digitar um instante antes de recalcular.
+    useEffect(() => {
+        const t = setTimeout(() => setDebouncedQuery(query), 120)
+        return () => clearTimeout(t)
+    }, [query])
+    const searchIdx = useMemo(() => buildSearchIndex(manhwas, m => m.title), [manhwas])
+    const isSearching = debouncedQuery.trim() !== ''
+    const searchResults = useMemo(
+        () => (isSearching ? searchIndex(searchIdx, debouncedQuery) : []),
+        [searchIdx, debouncedQuery, isSearching],
+    )
 
     useEffect(() => {
         fetchManhwas()
@@ -102,6 +117,7 @@ export default function Home() {
             })
             .sort(byRecent)
     })()
+    const visibleManhwas = isSearching ? searchResults : filteredManhwas
 
     return (
         <main className="min-h-screen bg-gradient-to-b from-background-dark to-background-darker text-white">
@@ -150,6 +166,36 @@ export default function Home() {
                         </div>
                     )}
 
+                    {/* Busca: procura em TODOS os manhwas (ignora a aba), PT ou EN, tolerante a erro. */}
+                    <div className="relative mb-4">
+                        <Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 pointer-events-none" />
+                        <input
+                            type="search"
+                            value={query}
+                            onChange={(e) => setQuery(e.target.value)}
+                            onKeyDown={(e) => { if (e.key === 'Escape') setQuery('') }}
+                            placeholder="Buscar manhwa (português ou inglês)..."
+                            className="w-full bg-background-darker border border-gray-800 focus:border-primary-500 focus:outline-none rounded-lg pl-10 pr-10 py-2.5 text-sm sm:text-base text-white placeholder-gray-500 [&::-webkit-search-cancel-button]:hidden"
+                        />
+                        {query && (
+                            <button
+                                onClick={() => setQuery('')}
+                                aria-label="Limpar busca"
+                                className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded text-gray-400 hover:text-white hover:bg-gray-800 transition"
+                            >
+                                <X size={18} />
+                            </button>
+                        )}
+                    </div>
+
+                    {isSearching ? (
+                        <p className="text-sm text-gray-400">
+                            {searchResults.length === 0
+                                ? 'Nenhum resultado'
+                                : `${searchResults.length} resultado${searchResults.length === 1 ? '' : 's'}`}
+                            {' '}para <span className="text-white">&quot;{debouncedQuery.trim()}&quot;</span>
+                        </p>
+                    ) : (<>
                     <div className="flex flex-wrap gap-2 sm:gap-3">
                         <button
                             onClick={() => setFilter('all')}
@@ -236,18 +282,21 @@ export default function Home() {
                             </>
                         )}
                     </div>
+                    </>)}
                 </header>
 
-                {filteredManhwas.length === 0 ? (
+                {visibleManhwas.length === 0 ? (
                     <div className="text-center py-12 sm:py-16">
                         <BookOpen size={48} className="mx-auto mb-4 text-gray-600 sm:w-16 sm:h-16" />
                         <p className="text-lg sm:text-xl text-gray-400 px-4">
-                            Nenhum manhwa encontrado. Cadastre pelo painel de controle.
+                            {isSearching
+                                ? 'Nenhum manhwa parecido com essa busca.'
+                                : 'Nenhum manhwa encontrado. Cadastre pelo painel de controle.'}
                         </p>
                     </div>
                 ) : (
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-4 sm:gap-5 lg:gap-6">
-                        {filteredManhwas.map((manhwa) => (
+                        {visibleManhwas.map((manhwa) => (
                             <ManhwaCard key={manhwa.id} manhwa={manhwa} onUpdate={fetchManhwas} />
                         ))}
                     </div>
