@@ -155,13 +155,29 @@ check(gemini_web.escolher_modelos(["gemini-flash-latest", "gemini-2.5-flash-exp"
       "web: fora lite/exp/preview/latest (a conta escolhe sozinha)")
 _1psid = os.environ.pop("GEMINI_1PSID", None)
 _cab_w = os.environ.pop("GEMINI_WEB_COOKIE_HEADER", None)
+_loja_w = os.environ.pop("GEMINI_WEB_STORE", None)
+os.environ["GEMINI_WEB_STORE"] = os.path.join(tempfile.gettempdir(), "gemini_web_teste_nao_existe.json")
 check(not gemini_web.configurado(), "web: sem cookie não está configurado")
 os.environ["GEMINI_1PSID"] = "x"
 check(_ia.motor() == "api" and gemini_web.configurado(), "web: com cookie traduz pela sessão da assinatura")
+os.environ.pop("GEMINI_1PSID")
+gemini_web._armazem_salvar({"__Secure-1PSID": "psid-loja", "__Secure-1PSIDTS": "ts-loja"})
+check(gemini_web.chave() == "psid-loja", "web: store sozinho configura a sessão")
+os.environ["GEMINI_WEB_COOKIE_HEADER"] = "__Secure-1PSID=psid-loja; __Secure-1PSIDTS=ts-env"
+check(gemini_web._cookies_base().get("__Secure-1PSIDTS") == "ts-loja",
+      "web: 1PSIDTS renovado do store vence o do env")
+os.environ["GEMINI_WEB_COOKIE_HEADER"] = "__Secure-1PSID=psid-outro; __Secure-1PSIDTS=ts-outro"
+_base_w = gemini_web._cookies_base()
+check(_base_w.get("__Secure-1PSID") == "psid-loja" and _base_w.get("__Secure-1PSIDTS") == "ts-loja",
+      "web: store (última sessão que funcionou) vence o header")
+os.remove(os.environ["GEMINI_WEB_STORE"])
+os.environ.pop("GEMINI_WEB_STORE")
 if _cab_w:
     os.environ["GEMINI_WEB_COOKIE_HEADER"] = _cab_w
 else:
     os.environ.pop("GEMINI_WEB_COOKIE_HEADER", None)
+if _loja_w:
+    os.environ["GEMINI_WEB_STORE"] = _loja_w
 if _1psid:
     os.environ["GEMINI_1PSID"] = _1psid
 else:

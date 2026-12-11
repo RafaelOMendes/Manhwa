@@ -13,3 +13,4 @@ numpy
 rapidocr
 onnxruntime-directml  # OCR na placa de vídeo (DirectML); na CPU funciona igual
 gemini-webapi==2.1.1  # tradução pela sessão web do Gemini (assinatura do usuário, sem chave de API)
+websockets==17.3

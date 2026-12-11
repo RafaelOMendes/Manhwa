@@ -17,27 +17,37 @@ Ou, manualmente, só os dois cookies principais:
     GEMINI_1PSID=...        # cookie __Secure-1PSID
     GEMINI_1PSIDTS=...      # cookie __Secure-1PSIDTS (depois é renovado sozinho)
 
-Como pegar os cookies: logue em https://gemini.google.com, aperte F12 → Application
-(Aplicativo) → Cookies → https://gemini.google.com → copie os valores de __Secure-1PSID
-e __Secure-1PSIDTS. A biblioteca guarda os cookies renovados em %TEMP%\\gemini_webapi e
-mantém a sessão viva sozinha (o 1PSID só troca se você deslogar a conta no navegador).
+Renovação automática: depois da 1ª conexão de sucesso, o jar inteiro de cookies (com o
+1PSIDTS já renovado) fica salvo em backend\\gemini_web_cookies.json (GEMINI_WEB_STORE) e é
+usado como base nas próximas vezes — não precisa mais recopiar nada. Se a sessão morrer
+(deslogou, 1PSID expirou), o módulo abre um Chrome de automação dedicado (perfil próprio
+em %LOCALAPPDATA%\\ManhwaChromeCDP, GEMINI_WEB_CHROME_PROFILE) na porta 9222
+(GEMINI_WEB_CHROME_PORT) e captura os cookies de dentro dele: logando na conta nessa
+janela uma vez, o resgate é automático pra sempre (e nunca troca de conta sozinho — só
+aceita a captura se for a mesma conta do cookie atual). A cópia manual do header só é
+necessária na primeira configuração, se preferir não usar o Chrome de automação.
 """
 import asyncio
 import concurrent.futures
+import json
 import os
 import re
+import subprocess
 import threading
 import time
+import urllib.request
+from pathlib import Path
 from typing import List, Optional
 
 import ia_situacao
 
 TIMEOUT = int(os.environ.get("GEMINI_TIMEOUT", "900"))
-MSG_CHAVE = ("Os cookies do Gemini web estão faltando, incompletos ou expiraram. Logado em https://gemini.google.com "
-             "(com a sua assinatura), copie no F12 → Network → recarregue a página → clique no pedido da página → "
-             "Request Headers → a linha \"Cookie:\" inteira, e coloque GEMINI_WEB_COOKIE_HEADER=... no backend/.env "
-             "(depois reinicie o backend). Ou, no Application → Cookies, duplo clique na célula Value e copie o valor "
-             "INTEIRO de __Secure-1PSID e __Secure-1PSIDTS (linhas com Domain .google.com) em GEMINI_1PSID/GEMINI_1PSIDTS.")
+MSG_CHAVE = ("Os cookies do Gemini web não funcionaram. Logue em https://gemini.google.com com a conta da "
+             "assinatura — de preferência na janela do Chrome de automação que abre sozinha (perfil "
+             "ManhwaChromeCDP): logando lá uma vez, a sessão passa a ser renovada e resgatada sozinha pra sempre. "
+             "Alternativa: copie no F12 → Network → recarregue a página → clique no pedido da página → Request "
+             "Headers → a linha \"Cookie:\" inteira, e coloque GEMINI_WEB_COOKIE_HEADER=... no backend/.env "
+             "(depois reinicie o backend).")
 MSG_LIMITE = "O Gemini (web, com a sua assinatura) atingiu o limite de uso agora. Tente de novo mais tarde."
 
 
@@ -46,18 +56,17 @@ class LimiteDoDia(ia_situacao.IaIndisponivel):
 
 
 def chave() -> str:
-    psid, _ = _cookies_do_cabecalho()
-    return psid or os.environ.get("GEMINI_1PSID", "").strip()
+    return _cookies_base().get("__Secure-1PSID", "")
 
 
-def _cookies_do_cabecalho() -> tuple:
+def _parse_header() -> dict:
     """GEMINI_WEB_COOKIE_HEADER = a linha `Cookie:` inteira copiada do gemini.google.com
     (F12 → Network → clique no pedido da página → Request Headers). Mais confiável que copiar
     cookies um a um: vem o par certo e os extras (__Secure-1PSIDCC, SAPISID...) que o Google
-    às vezes exige. Devolve (1PSID, 1PSIDTS)."""
+    às vezes exige. Devolve todos os pares nome=valor do header."""
     bruto = os.environ.get("GEMINI_WEB_COOKIE_HEADER", "").strip()
     if not bruto:
-        return "", ""
+        return {}
     bruto = " ".join(bruto.split()).strip().removeprefix("Cookie:").strip()
     pares = {}
     for pedaco in bruto.split(";"):
@@ -66,27 +75,58 @@ def _cookies_do_cabecalho() -> tuple:
             nome, valor = nome.strip(), valor.strip()
             if nome:
                 pares.setdefault(nome, valor)
-    return pares.get("__Secure-1PSID", ""), pares.get("__Secure-1PSIDTS", "")
+    return pares
 
 
-def _extras_do_cabecalho() -> dict:
-    """Os outros cookies do header (sem os dois principais) pra sessão completar."""
-    bruto = os.environ.get("GEMINI_WEB_COOKIE_HEADER", "").strip()
-    if not bruto:
-        return {}
-    bruto = " ".join(bruto.split()).strip().removeprefix("Cookie:").strip()
-    extras = {}
-    for pedaco in bruto.split(";"):
-        if "=" in pedaco:
-            nome, valor = pedaco.split("=", 1)
-            nome, valor = nome.strip(), valor.strip()
-            if nome and nome not in ("__Secure-1PSID", "__Secure-1PSIDTS"):
-                extras.setdefault(nome, valor)
-    return extras
+def _armazem_caminho() -> str:
+    """Arquivo com o jar de cookies renovado (sobrevive à limpeza do %TEMP%)."""
+    return os.environ.get("GEMINI_WEB_STORE", "").strip() or str(
+        Path(__file__).resolve().parent.parent / "gemini_web_cookies.json")
+
+
+def _armazem_carregar() -> dict:
+    try:
+        dados = json.loads(Path(_armazem_caminho()).read_text(encoding="utf-8"))
+        pares = dados.get("pares") if isinstance(dados, dict) else None
+        if isinstance(pares, dict) and pares:
+            return {str(k): str(v) for k, v in pares.items()}
+    except Exception:
+        pass
+    return {}
+
+
+def _armazem_salvar(pares: dict):
+    """Grava o jar vivo (com o 1PSIDTS renovado) pra próxima conexão não depender do .env."""
+    try:
+        caminho = Path(_armazem_caminho())
+        caminho.parent.mkdir(parents=True, exist_ok=True)
+        dados = {"psid": pares.get("__Secure-1PSID", ""),
+                 "salvo_em": time.strftime("%Y-%m-%dT%H:%M:%S"), "pares": pares}
+        temp = caminho.with_suffix(".json.tmp")
+        temp.write_text(json.dumps(dados, ensure_ascii=True, indent=1), encoding="utf-8")
+        temp.replace(caminho)
+    except Exception:
+        pass
+
+
+def _cookies_base() -> dict:
+    """Monta o jar base. O header do .env serve pra primeira conexão; depois que existe um
+    store, ele vence (é o jar da última sessão que autenticou de verdade, com o 1PSIDTS já
+    renovado). Pra trocar de conta de vez, troque o header no .env e apague o store."""
+    base = dict(_parse_header())
+    if not base.get("__Secure-1PSID") and os.environ.get("GEMINI_1PSID", "").strip():
+        base["__Secure-1PSID"] = os.environ["GEMINI_1PSID"].strip()
+        ts = os.environ.get("GEMINI_1PSIDTS", "").strip()
+        if ts:
+            base.setdefault("__Secure-1PSIDTS", ts)
+    loja = _armazem_carregar()
+    if loja.get("__Secure-1PSID"):
+        base = {**base, **loja}
+    return base
 
 
 def configurado() -> bool:
-    return bool(chave()) or bool(os.environ.get("GEMINI_WEB_COOKIE_HEADER", "").strip())
+    return bool(chave())
 
 
 def proxy() -> str:
@@ -116,6 +156,92 @@ def _lib():
         raise ia_situacao.IaIndisponivel(
             "Falta a biblioteca gemini-webapi: rode `backend\\venv\\Scripts\\pip install gemini-webapi`.") from exc
     return gemini_webapi
+
+
+_CHROME = (r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+           r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
+           os.path.expandvars(r"%LOCALAPPDATA%\Google\Chrome\Application\chrome.exe"))
+
+
+def _porta_cdp_viva(porta: str) -> bool:
+    try:
+        urllib.request.urlopen(f"http://127.0.0.1:{porta}/json/version", timeout=2).read(64)
+        return True
+    except Exception:
+        return False
+
+
+def _abrir_chrome_cdp(porta: str) -> bool:
+    """Abre um Chrome de automação dedicado (perfil próprio, não é o navegador do usuário;
+    Chrome 136+ não aceita debug no perfil padrão) já na página do Gemini. Se a pessoa logar
+    nessa janela uma vez, o perfil guarda a sessão e as próximas capturas são silenciosas."""
+    exe = next((c for c in _CHROME if os.path.exists(c)), "")
+    if not exe:
+        return False
+    perfil = os.environ.get("GEMINI_WEB_CHROME_PROFILE", "").strip() \
+        or os.path.join(os.environ.get("LOCALAPPDATA", ""), "ManhwaChromeCDP")
+    try:
+        os.makedirs(perfil, exist_ok=True)
+        subprocess.Popen([exe, f"--user-data-dir={perfil}", f"--remote-debugging-port={porta}",
+                          "--no-first-run", "--no-default-browser-check",
+                          "https://gemini.google.com/app"], creationflags=0x00000008)
+        for _ in range(40):
+            if _porta_cdp_viva(porta):
+                return True
+            time.sleep(0.5)
+    except Exception:
+        pass
+    return False
+
+
+async def _capturar_cdp() -> dict:
+    """Captura os cookies direto do Chrome de automação via CDP (o navegador decifra os
+    cookies ele mesmo — contorna o App-Bound Encryption que travou o browser-cookie3).
+    Devolve os pares nome=valor dos cookies do Google, ou {} se não conseguiu."""
+    porta = os.environ.get("GEMINI_WEB_CHROME_PORT", "9222").strip() or "9222"
+    if not _porta_cdp_viva(porta) and not _abrir_chrome_cdp(porta):
+        return {}
+    try:
+        alvo = json.loads(urllib.request.urlopen(
+            f"http://127.0.0.1:{porta}/json/version", timeout=3).read().decode("utf-8"))
+        ws_url = alvo.get("webSocketDebuggerUrl", "")
+        if not ws_url:
+            return {}
+        import websockets
+        async with websockets.connect(ws_url, max_size=None, open_timeout=5) as ws:
+            await ws.send(json.dumps({"id": 1, "method": "Storage.getCookies"}))
+            resposta = json.loads(await asyncio.wait_for(ws.recv(), 10))
+        cookies = (resposta.get("result") or {}).get("cookies") or []
+        return {c["name"]: c["value"] for c in cookies
+                if c.get("name") and c.get("value") and str(c.get("domain", "")).endswith("google.com")}
+    except Exception:
+        return {}
+
+
+async def _iniciar(lib, base: dict):
+    """GeminiClient com o jar base completo (o par principal vai no construtor, os extras
+    no jar do cliente)."""
+    cliente = lib.GeminiClient(base.get("__Secure-1PSID", ""),
+                               base.get("__Secure-1PSIDTS", "") or None,
+                               proxy=proxy() or None)
+    extras = {k: v for k, v in base.items() if k not in ("__Secure-1PSID", "__Secure-1PSIDTS")}
+    if extras:
+        cliente.cookies = extras
+    await cliente.init(timeout=TIMEOUT, auto_refresh=True, refresh_interval=600)
+    return cliente
+
+
+def _guardar_jar(cliente):
+    """Persiste o jar vivo (com o 1PSIDTS renovado) no store durável."""
+    pares = {}
+    try:
+        for cookie in cliente.cookies.jar:
+            if cookie.value:
+                pares[str(cookie.name)] = str(cookie.value)
+    except Exception:
+        return
+    if pares.get("__Secure-1PSID"):
+        _armazem_salvar(pares)
 
 
 _loop: Optional[asyncio.AbstractEventLoop] = None
@@ -159,19 +285,28 @@ async def _conectar():
             return _cliente
         lib = _lib()
         lib.set_log_level("WARNING")
-        psid, psidts = _cookies_do_cabecalho()
-        cliente = lib.GeminiClient(psid or chave(), psidts or os.environ.get("GEMINI_1PSIDTS", "").strip() or None,
-                                   proxy=proxy() or None)
-        extras = _extras_do_cabecalho()
-        if extras:
-            cliente.cookies = extras
-        await cliente.init(timeout=TIMEOUT, auto_refresh=True, refresh_interval=600)
         from gemini_webapi.constants import AccountStatus
+        base = _cookies_base()
+        cliente = await _iniciar(lib, base)
         if cliente.account_status == AccountStatus.UNAUTHENTICATED:
-            # cookies vencidos ou copiados incompletos: não vale a pena traduzir com o gemini-auto
-            await cliente.close()
-            raise ia_situacao.IaIndisponivel(MSG_CHAVE)
+            # cookies vencidos: antes de desistir, captura a sessão do Chrome de automação
+            capturados = await _capturar_cdp()
+            try:
+                await asyncio.wait_for(cliente.close(), 30)
+            except Exception:
+                pass
+            if capturados.get("__Secure-1PSID"):
+                cliente = await _iniciar(lib, {**base, **capturados})
+                if cliente.account_status == AccountStatus.UNAUTHENTICATED:
+                    try:
+                        await asyncio.wait_for(cliente.close(), 30)
+                    except Exception:
+                        pass
+                    raise ia_situacao.IaIndisponivel(MSG_CHAVE)
+            else:
+                raise ia_situacao.IaIndisponivel(MSG_CHAVE)
         _cliente = cliente
+        _guardar_jar(cliente)
         nomes = []
         try:
             nomes = [m.model_name for m in (cliente.list_models() or []) if m.is_available]
