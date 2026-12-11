@@ -136,14 +136,39 @@ check(gemini_api._espera_pedida(minuto) == 17.0, "respeita o retryDelay da API")
 _chave = os.environ.pop("GEMINI_API_KEY", None)
 _chave_m = os.environ.pop("MISTRAL_API_KEY", None)
 _chave_o = os.environ.pop("OPENAI_API_KEY", None)
+_chave_w = os.environ.pop("GEMINI_1PSID", None)
+_cab_w = os.environ.pop("GEMINI_WEB_COOKIE_HEADER", None)
 from traducao import ia as _ia
 check(_ia.motor() == "claude", "sem chave do Gemini traduz com o Claude")
 os.environ["GEMINI_API_KEY"] = "x"
 check(_ia.motor() == "api", "com chave do Gemini traduz pela API")
 os.environ.pop("GEMINI_API_KEY")
-for _k, _v in (("GEMINI_API_KEY", _chave), ("MISTRAL_API_KEY", _chave_m), ("OPENAI_API_KEY", _chave_o)):
+for _k, _v in (("GEMINI_API_KEY", _chave), ("MISTRAL_API_KEY", _chave_m), ("OPENAI_API_KEY", _chave_o),
+               ("GEMINI_1PSID", _chave_w), ("GEMINI_WEB_COOKIE_HEADER", _cab_w)):
     if _v:
         os.environ[_k] = _v
+
+print("Gemini pela sessão web (assinatura)")
+from traducao import gemini_web
+check(gemini_web.escolher_modelos(["gemini-2.5-pro", "gemini-2.5-flash", "gemini-2.0-flash",
+                                   "gemini-2.5-flash-lite", "gemini-3.0-flash-thinking", "gemini-3.0-flash"])
+      == ["gemini-3.0-flash", "gemini-2.5-flash", "gemini-2.0-flash", "gemini-2.5-pro"],
+      "web: flash mais novo primeiro (limites maiores), depois o pro")
+check(gemini_web.escolher_modelos(["gemini-flash-latest", "gemini-2.5-flash-exp"]) == [],
+      "web: fora lite/exp/preview/latest (a conta escolhe sozinha)")
+_1psid = os.environ.pop("GEMINI_1PSID", None)
+_cab_w = os.environ.pop("GEMINI_WEB_COOKIE_HEADER", None)
+check(not gemini_web.configurado(), "web: sem cookie não está configurado")
+os.environ["GEMINI_1PSID"] = "x"
+check(_ia.motor() == "api" and gemini_web.configurado(), "web: com cookie traduz pela sessão da assinatura")
+if _cab_w:
+    os.environ["GEMINI_WEB_COOKIE_HEADER"] = _cab_w
+else:
+    os.environ.pop("GEMINI_WEB_COOKIE_HEADER", None)
+if _1psid:
+    os.environ["GEMINI_1PSID"] = _1psid
+else:
+    os.environ.pop("GEMINI_1PSID", None)
 
 print("reserva GPT: Gemini 3x, depois GPT")
 from traducao import gpt_api, mistral_api
@@ -159,7 +184,8 @@ check(gemini_api.escolher_modelos(["models/gemini-3.8-flash", "models/gemini-3.7
                                     "models/gemini-flash-latest", "models/gemini-omni-1.2-flash"])
       == ["gemini-3.8-flash", "gemini-3.7-flash", "gemini-flash-latest"], "ordem dos modelos Flash")
 _orig = (gemini_api.gerar, gpt_api.gerar, gemini_api.configurado, gpt_api.configurado, _ia.ESPERA_GEMINI,
-         gemini_api.modelos)
+         gemini_api.modelos, gemini_web.configurado, gemini_web.gerar)
+gemini_web.configurado = lambda: False
 gemini_api.modelos = lambda: ["m1", "m2"]
 chamadas = []
 def _gem_falha(prompt, imagens=None, json_saida=True, modelo_usado=None):
@@ -172,6 +198,13 @@ _ia.ESPERA_GEMINI = 0
 try:
     check(_ia._gerar_json("x") == {"ok": 1} and chamadas == ["gemini"] * 3 + ["gpt"],
           f"tenta o Gemini 3x e passa pro GPT ({chamadas})")
+    chamadas.clear()
+    def _web_falha(prompt, imagens=None, json_saida=True, modelo_usado=None):
+        chamadas.append("web"); raise RuntimeError("web fora do ar")
+    gemini_web.configurado, gemini_web.gerar = (lambda: True), _web_falha
+    check(_ia._gerar_json("x") == {"ok": 1} and chamadas == ["web"] + ["gemini"] * 3 + ["gpt"],
+          f"web falha: cai pra chave de API e depois pro GPT ({chamadas})")
+    gemini_web.configurado = lambda: False
     chamadas.clear()
     def _gem_dia(prompt, imagens=None, json_saida=True, modelo_usado=None):
         chamadas.append(modelo_usado); raise gemini_api.LimiteDoDia(gemini_api.MSG_LIMITE)
@@ -214,7 +247,7 @@ try:
 finally:
     mistral_api.configurado = _mis_conf
     (gemini_api.gerar, gpt_api.gerar, gemini_api.configurado, gpt_api.configurado, _ia.ESPERA_GEMINI,
-     gemini_api.modelos) = _orig
+     gemini_api.modelos, gemini_web.configurado, gemini_web.gerar) = _orig
 
 print("páginas com os balões numerados")
 _tmpp = tempfile.mkdtemp()

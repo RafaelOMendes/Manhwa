@@ -122,13 +122,15 @@ def escolher_motor(m: str) -> str:
 
 
 def motor() -> str:
-    """Quem traduz: "api" (Gemini, com Mistral e GPT de reserva — padrão quando há GEMINI_API_KEY
-    ou OPENAI_API_KEY) ou "claude". TRADUCAO_IA=claude força o Claude."""
-    from . import gemini_api, gpt_api, mistral_api
+    """Quem traduz: "api" (Gemini web com a assinatura, depois Gemini grátis, com Mistral e GPT
+    de reserva — padrão quando há GEMINI_1PSID, GEMINI_API_KEY ou OPENAI_API_KEY) ou "claude".
+    TRADUCAO_IA=claude força o Claude."""
+    from . import gemini_api, gemini_web, gpt_api, mistral_api
     forcado = os.environ.get("TRADUCAO_IA", "").lower()
     if forcado == "claude" or motor_escolhido() == "claude":
         return "claude"
-    return "api" if (gemini_api.configurado() or mistral_api.configurado() or gpt_api.configurado()) else "claude"
+    return "api" if (gemini_web.configurado() or gemini_api.configurado() or mistral_api.configurado()
+                     or gpt_api.configurado()) else "claude"
 
 
 import threading as _threading
@@ -144,11 +146,23 @@ ESPERA_GEMINI = float(os.environ.get("TRADUCAO_GEMINI_ESPERA", "60"))
 
 
 def _gerar_json(prompt: str, imagens: Optional[List[str]] = None, validar=None) -> dict:
-    """Gemini (sempre o melhor modelo da conta — nunca troca por um pior): 3 tentativas, uma por
-    minuto. Se não der, Mistral (grátis), depois GPT; sem reserva, a fila para e retoma sozinha."""
+    """Gemini web (a assinatura, limites grandes), depois Gemini grátis (sempre o melhor modelo
+    da conta — nunca troca por um pior): 3 tentativas, uma por minuto. Se não der, Mistral
+    (grátis), depois GPT; sem reserva, a fila para e retoma sozinha."""
     import time
-    from . import gemini_api, gpt_api, mistral_api
+    from . import gemini_api, gemini_web, gpt_api, mistral_api
     erro = None
+    if gemini_web.configurado():
+        try:
+            out = gemini_web.extrair_json(gemini_web.gerar(prompt, imagens))
+            _uso.info = {"motor": "Google Gemini (web)", "modelo": gemini_web.ultimo_modelo() or "gemini"}
+            return validar(out) if validar else out
+        except gemini_web.LimiteDoDia as exc:
+            erro = exc
+            print(f"🔁 Gemini web bateu o limite ({str(exc)[:120]}): usando a chave de API.")
+        except Exception as exc:
+            erro = exc
+            print(f"⚠️ Gemini web falhou ({str(exc)[:150]}); tentando pela API.")
     if gemini_api.configurado():
         try:
             fila = gemini_api.modelos()
@@ -191,9 +205,10 @@ def _gerar_json(prompt: str, imagens: Optional[List[str]] = None, validar=None) 
         out = gpt_api.extrair_json(gpt_api.gerar(prompt, imagens))
         _uso.info = {"motor": "OpenAI GPT", "modelo": os.environ.get("OPENAI_MODEL") or gpt_api._modelo_cache or "gpt"}
         return validar(out) if validar else out
-    if isinstance(erro, (ia_situacao.IaIndisponivel, gemini_api.Sobrecarregado)) or "limite" in str(erro).lower():
+    if isinstance(erro, ia_situacao.IaIndisponivel) or isinstance(erro, gemini_api.Sobrecarregado) \
+            or "limite" in str(erro).lower():
         # sem reserva: a fila para e retoma sozinha (testa de 15 em 15 min)
-        raise ia_situacao.IaIndisponivel(gemini_api.MSG_LIMITE)
+        raise erro if isinstance(erro, ia_situacao.IaIndisponivel) else ia_situacao.IaIndisponivel(gemini_api.MSG_LIMITE)
     raise erro
 
 
@@ -456,9 +471,9 @@ def sondar_limite() -> Optional[bool]:
     """Chamada mínima ao `claude -p` pra saber se o limite de uso já liberou.
     True = respondeu; False = ainda no limite (ou deslogado); None = outro erro."""
     if motor() == "api":
-        from . import gemini_api, gpt_api, mistral_api
+        from . import gemini_api, gemini_web, gpt_api, mistral_api
         livre = None
-        for m in (gemini_api, mistral_api, gpt_api):
+        for m in (gemini_web, gemini_api, mistral_api, gpt_api):
             if not m.configurado():
                 continue
             try:
