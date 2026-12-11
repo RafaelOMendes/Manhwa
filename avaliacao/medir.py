@@ -2,7 +2,7 @@
 com chrF (n-gramas de 1 a 6 letras, beta=2) contra o texto da scan BR. Todos os motores usam o
 mesmo prompt, o mesmo banco de exemplos (os outros capítulos extraídos) e as mesmas falas.
 Uso (na pasta do projeto): backend/venv/Scripts/python avaliacao/medir.py <motor>
-    motor = claude | ollama:<modelo>   (ex.: ollama:gemma4:26b)
+    motor = claude | gemini | ollama:<modelo>   (ex.: ollama:gemma4:26b)
 Resultado por capítulo em avaliacao/resultados/<motor>/<obra>_<cap>.json (pula o que já foi medido)."""
 import json, sys, re, os, glob, tempfile, time
 from collections import Counter
@@ -22,6 +22,8 @@ REVISADOS = os.path.join(AQUI, "pares_revisados")  # revisar_pares.py: casamento
 
 def arq_pares(k, c):
     r = os.path.join(REVISADOS, f"{k}_{c:g}.json")
+    if os.environ.get("BRUTOS") == "1":  # mesma base que as medições antigas (antes da revisão)
+        return os.path.join(PARES, f"{k}_{c:g}.json")
     return r if os.path.exists(r) else os.path.join(PARES, f"{k}_{c:g}.json")
 
 
@@ -94,6 +96,10 @@ def preparar(motor):
                            if not p.get("revisado") and (p.get("obra"), p.get("cap")) not in _teste] + banco
     if motor == "claude":
         ia.motor = lambda: "claude"
+    elif motor == "gemini" or motor.startswith("gemini:"):  # o motor da fila: Gemini web e, se falhar, a API grátis
+        if ":" in motor:  # gemini:<modelo do site> (ex.: gemini:gemini-neon)
+            os.environ["GEMINI_WEB_MODEL"] = motor.split(":", 1)[1]
+        ia.motor = lambda: "api"
     elif motor.startswith("ollama:"):
         modelo = motor.split(":", 1)[1]
 
@@ -118,7 +124,7 @@ def preparar(motor):
         ia._gerar_json = _gerar_local
         ia.motor = lambda: "api"
     else:
-        raise SystemExit("motor = claude | ollama:<modelo>")
+        raise SystemExit("motor = claude | gemini | ollama:<modelo>")
     return caps, teste, banco
 
 

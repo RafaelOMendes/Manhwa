@@ -330,9 +330,9 @@
     "semantic_hash": ""
   },
   "backend/requirements.txt": {
-    "mtime": 1797010756.269799,
-    "seen": 1797010867.3409264,
-    "ast_hash": "ae8fd6097d9fb04ccbf0421815ad0957",
+    "mtime": 1797029559.522541,
+    "seen": 1797029579.3998384,
+    "ast_hash": "0bda256cd32d452487dd371d8a7e21a8",
     "semantic_hash": ""
   },
   "mobile/AGENTS.md": {
@@ -918,9 +918,9 @@
     "semantic_hash": ""
   },
   "backend/test_traducao.py": {
-    "mtime": 1797019022.1961303,
-    "seen": 1797019086.9853737,
-    "ast_hash": "cb36c5004b61b407c7fc826b909cb287",
+    "mtime": 1797029555.9021728,
+    "seen": 1797029579.3998384,
+    "ast_hash": "2b331435f583005f3f06de51c7dc63d4",
     "semantic_hash": ""
   },
   "backend/traducao/__init__.py": {
@@ -1074,9 +1074,9 @@
     "semantic_hash": ""
   },
   "backend/traducao/gemini_web.py": {
-    "mtime": 1797012357.8718717,
-    "seen": 1797012578.1223407,
-    "ast_hash": "a1ba4e77642ed41f38b67d9f634b3a76",
+    "mtime": 1797029551.3912387,
+    "seen": 1797029579.3998384,
+    "ast_hash": "1df7d19a3e1beec7e9cef2ca161db6b1",
     "semantic_hash": ""
   },
   "avaliacao/extrair_pares.py": {
