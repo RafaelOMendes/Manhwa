@@ -146,9 +146,14 @@ print("reserva GPT: Gemini 3x, depois GPT")
 from traducao import gpt_api
 check(gpt_api.escolher_modelo(["gpt-4o", "gpt-5", "gpt-5.2", "gpt-5.2-mini", "gpt-5-nano", "o3"]) == "gpt-5.2",
       "GPT: escolhe o principal mais novo")
-_orig = (gemini_api.gerar, gpt_api.gerar, gemini_api.configurado, gpt_api.configurado, _ia.ESPERA_GEMINI)
+check(gemini_api.escolher_modelos(["models/gemini-3.8-flash", "models/gemini-3.7-flash", "models/gemini-3.8-flash-lite",
+                                    "models/gemini-flash-latest", "models/gemini-omni-1.2-flash"])
+      == ["gemini-3.8-flash", "gemini-3.7-flash", "gemini-flash-latest"], "ordem dos modelos Flash")
+_orig = (gemini_api.gerar, gpt_api.gerar, gemini_api.configurado, gpt_api.configurado, _ia.ESPERA_GEMINI,
+         gemini_api.modelos)
+gemini_api.modelos = lambda: ["m1", "m2"]
 chamadas = []
-def _gem_falha(prompt, imagens=None, json_saida=True):
+def _gem_falha(prompt, imagens=None, json_saida=True, modelo_usado=None):
     chamadas.append("gemini"); raise RuntimeError("Gemini: limite por minuto")
 def _gpt_ok(prompt, imagens=None, json_saida=True):
     chamadas.append("gpt"); return '{"ok": 1}'
@@ -159,18 +164,28 @@ try:
     check(_ia._gerar_json("x") == {"ok": 1} and chamadas == ["gemini"] * 3 + ["gpt"],
           f"tenta o Gemini 3x e passa pro GPT ({chamadas})")
     chamadas.clear()
-    def _gem_dia(prompt, imagens=None, json_saida=True):
-        chamadas.append("gemini"); raise gemini_api.LimiteDoDia(gemini_api.MSG_LIMITE)
+    def _gem_dia(prompt, imagens=None, json_saida=True, modelo_usado=None):
+        chamadas.append(modelo_usado); raise gemini_api.LimiteDoDia(gemini_api.MSG_LIMITE)
     gemini_api.gerar = _gem_dia
     _ia._gerar_json("x")
-    check(chamadas == ["gemini", "gpt"], "cota do dia do Gemini vai direto pro GPT")
+    check(chamadas == ["m1", "m2", "gpt"], f"cota do dia: tenta o outro modelo e vai pro GPT ({chamadas})")
+    chamadas.clear()
+    def _gem_503(prompt, imagens=None, json_saida=True, modelo_usado=None):
+        chamadas.append(modelo_usado)
+        if modelo_usado == "m1":
+            raise gemini_api.Sobrecarregado("503")
+        return '{"ok": 2}'
+    gemini_api.gerar = _gem_503
+    check(_ia._gerar_json("x") == {"ok": 2} and chamadas == ["m1", "m2"], "sobrecarregado: troca de modelo")
     gpt_api.configurado = lambda: False
+    gemini_api.gerar = _gem_dia
     try:
         _ia._gerar_json("x"); check(False, "sem GPT devia parar")
     except ia_situacao.IaIndisponivel as e:
         check("limite" in str(e).lower(), "sem GPT: para no limite (e a fila retoma sozinha)")
 finally:
-    gemini_api.gerar, gpt_api.gerar, gemini_api.configurado, gpt_api.configurado, _ia.ESPERA_GEMINI = _orig
+    (gemini_api.gerar, gpt_api.gerar, gemini_api.configurado, gpt_api.configurado, _ia.ESPERA_GEMINI,
+     gemini_api.modelos) = _orig
 
 print("páginas com os balões numerados")
 _tmpp = tempfile.mkdtemp()

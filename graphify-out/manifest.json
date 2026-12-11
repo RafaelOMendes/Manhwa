@@ -918,9 +918,9 @@
     "semantic_hash": ""
   },
   "backend/test_traducao.py": {
-    "mtime": 1796958016.0384443,
-    "seen": 1796958570.691517,
-    "ast_hash": "fa2465cd643dad4875fd26b241f9f544",
+    "mtime": 1796958902.454887,
+    "seen": 1796958922.0683062,
+    "ast_hash": "cee885f7ef1410db2178ab9f350b5ffc",
     "semantic_hash": ""
   },
   "backend/traducao/__init__.py": {
@@ -948,9 +948,9 @@
     "semantic_hash": ""
   },
   "backend/traducao/ia.py": {
-    "mtime": 1796957997.7824144,
-    "seen": 1796958570.691517,
-    "ast_hash": "8e0a6015639eafc847e56a8b40c6033c",
+    "mtime": 1796958893.6489048,
+    "seen": 1796958922.0683062,
+    "ast_hash": "cd503faad143b4a0ecffcf4878698b6d",
     "semantic_hash": ""
   },
   "backend/traducao/job.py": {
@@ -1032,9 +1032,9 @@
     "semantic_hash": ""
   },
   "backend/traducao/gemini_api.py": {
-    "mtime": 1796958531.1192017,
-    "seen": 1796958570.691517,
-    "ast_hash": "9478daf6d5ba086c301a2f6da5a2c181",
+    "mtime": 1796958893.6489048,
+    "seen": 1796958922.0683062,
+    "ast_hash": "c4a8ef7b7e78cf7dfd8a630ad57bfc52",
     "semantic_hash": ""
   },
   "backend/traducao/gpt_api.py": {

@@ -113,32 +113,45 @@ ESPERA_GEMINI = float(os.environ.get("TRADUCAO_GEMINI_ESPERA", "60"))
 
 
 def _gerar_json(prompt: str, imagens: Optional[List[str]] = None, validar=None) -> dict:
-    """Gemini até 3 vezes (uma por minuto); se não der, GPT. Sem reserva, o último erro sobe."""
+    """Gemini: 3 tentativas, uma por minuto. Modelo sobrecarregado (503) ou sem cota do dia
+    passa pro próximo modelo Flash (cada um tem cota própria no plano grátis). Se não der, GPT."""
     import time
     from . import gemini_api, gpt_api
     erro = None
     if gemini_api.configurado():
-        for t in range(TENTATIVAS_GEMINI):
+        try:
+            fila = gemini_api.modelos()
+        except ia_situacao.IaIndisponivel:
+            raise
+        except Exception as exc:
+            fila, erro = [], exc
+        i, tentativas = 0, 0
+        while fila and tentativas < TENTATIVAS_GEMINI:
+            m = fila[i % len(fila)]
             try:
-                out = gemini_api.extrair_json(gemini_api.gerar(prompt, imagens))
+                out = gemini_api.extrair_json(gemini_api.gerar(prompt, imagens, modelo_usado=m))
                 return validar(out) if validar else out
-            except gemini_api.LimiteDoDia as exc:  # cota do dia: repetir não adianta
+            except gemini_api.LimiteDoDia as exc:  # cota do dia deste modelo: tira da fila
                 erro = exc
-                break
-            except ia_situacao.IaIndisponivel as exc:  # chave inválida
-                erro = exc
-                break
+                fila.remove(m)
+                continue
+            except ia_situacao.IaIndisponivel:  # chave inválida
+                raise
+            except gemini_api.Sobrecarregado as exc:
+                erro, i = exc, i + 1
             except Exception as exc:
                 erro = exc
-            if t < TENTATIVAS_GEMINI - 1:
+            tentativas += 1
+            if tentativas < TENTATIVAS_GEMINI and fila:
                 time.sleep(ESPERA_GEMINI)
     if gpt_api.configurado():
         print(f"🔁 Gemini falhou ({str(erro)[:120]}): usando o GPT.")
         out = gpt_api.extrair_json(gpt_api.gerar(prompt, imagens))
         return validar(out) if validar else out
-    if isinstance(erro, ia_situacao.IaIndisponivel):
-        raise erro
-    raise ia_situacao.IaIndisponivel(gemini_api.MSG_LIMITE) if "limite" in str(erro).lower() else erro
+    if isinstance(erro, (ia_situacao.IaIndisponivel, gemini_api.Sobrecarregado)) or "limite" in str(erro).lower():
+        # sem reserva: a fila para e retoma sozinha (testa de 15 em 15 min)
+        raise ia_situacao.IaIndisponivel(gemini_api.MSG_LIMITE)
+    raise erro
 
 
 _GUIA = None
