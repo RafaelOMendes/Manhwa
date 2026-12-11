@@ -942,9 +942,9 @@
     "semantic_hash": ""
   },
   "backend/traducao/diagramacao.py": {
-    "mtime": 1796987270.269274,
-    "seen": 1796987692.5014102,
-    "ast_hash": "b63a69bf6191aaae96f1014245463962",
+    "mtime": 1796988539.1400692,
+    "seen": 1796988717.0794802,
+    "ast_hash": "fa69fe80547d26817a562caf415f1ac2",
     "semantic_hash": ""
   },
   "backend/traducao/ia.py": {

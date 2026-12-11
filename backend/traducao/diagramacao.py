@@ -136,7 +136,7 @@ def _letras_contornadas(claro, lab, n, r, comp) -> bool:
 
 
 def _apagar_contornado(Q, rect, escuro: bool, margem: int = 320, so_letra_vazada: bool = False,
-                       min_frac: float = 0.0):
+                       min_frac: float = 0.0, apagar: bool = True):
     """Texto com contorno sobre a arte. Junta todas as letras contornadas coladas na frase
     (o OCR às vezes só pega um pedaço dela), apaga com inpaint e devolve o trabalho pra fase 2.
     Dois jeitos: borda clara em volta de letra escura/colorida (o claro É o contorno) ou letra
@@ -207,13 +207,15 @@ def _apagar_contornado(Q, rect, escuro: bool, margem: int = 320, so_letra_vazada
     ys, xs = np.nonzero(texto)
     gx0, gy0, gx1, gy1 = int(xs.min()), int(ys.min()), int(xs.max()), int(ys.max())
     mascara = cv2.dilate(texto.astype(np.uint8), np.ones((9, 9), np.uint8))
-    win[:] = cv2.inpaint(np.ascontiguousarray(win), mascara, 7, cv2.INPAINT_TELEA)
+    if apagar:
+        win[:] = cv2.inpaint(np.ascontiguousarray(win), mascara, 7, cv2.INPAINT_TELEA)
     nn, _, s2, _ = cv2.connectedComponentsWithStats(base_alt.astype(np.uint8), 8)
     alts = sorted(s2[k, 3] for k in range(1, nn) if s2[k, 3] > 8)
     cap = alts[len(alts) // 2] if alts else 25
     return dict(contorno=True, cor=tuple(int(v) for v in letra), borda=tuple(int(v) for v in borda),
                 win=(wx0, wy0, wx1, wy1), gb=(wx0 + gx0, wy0 + gy0, wx0 + gx1, wy0 + gy1), cap=cap,
-                escuro=False, italico=False, centro=None, interior=np.ones(c.shape, np.uint8))
+                escuro=False, italico=False, centro=None, interior=np.ones(c.shape, np.uint8),
+                **({} if apagar else {"mascara": mascara}))
 
 
 def _cor_da_letra(win: np.ndarray, glifo: np.ndarray, escuro: bool):
@@ -276,6 +278,32 @@ def diagramar(Q: np.ndarray, blocos: List[list], itens: Dict[int, Tuple[str, str
     metricas = {} if metricas is None else metricas  # por fala, pra nota de diagramação
     rects = {i: blocos[i][:4] for i, (t, st) in itens.items()
              if 0 <= i < len(blocos) and st != "x" and (t or "").strip()}
+    # blocos que a IA deixou vazios porque juntou o texto deles numa fala vizinha (o OCR quebrou a
+    # frase): mesma linha, colados e com letra do mesmo tamanho → fazem parte dela e são apagados juntos
+    vazios = [j for j in range(len(blocos)) if j not in rects and
+              (j not in itens or itens[j][1] == "x" or not (itens[j][0] or "").strip())]
+    mudou = True
+    while mudou:
+        mudou = False
+        for j in list(vazios):
+            a0, b0, a1, b1 = blocos[j][:4]
+            for i, (x0, y0, x1, y1) in rects.items():
+                h_i, h_j = y1 - y0 + 1, b1 - b0 + 1
+                sobre = min(y1, b1) - max(y0, b0)
+                gap = max(a0 - x1, x0 - a1, 0)
+                lim_gap = 3 * min(h_i, h_j)
+                if gap >= lim_gap and gap < 9 * min(h_i, h_j) and blocos[i][4] == 0 and \
+                        _centro_do_balao(Q, (x0, y0, x1, y1), False) is None and \
+                        _centro_do_balao(Q, (a0, b0, a1, b1), False) is None:
+                    lim_gap = 9 * min(h_i, h_j)  # texto solto no painel (sem balão): frase pode ter buraco no meio
+                if sobre > 0.5 * min(h_i, h_j) and gap < lim_gap and 0.6 <= h_j / max(1, h_i) <= 1.6 \
+                        and len(blocos[j]) > 4 and len(blocos[i]) > 4 and blocos[j][4] == blocos[i][4]:
+                    rects[i] = [min(x0, a0), min(y0, b0), max(x1, a1), max(y1, b1)]
+                    vazios.remove(j)
+                    metricas[j] = {"status": "junto", "com": i}
+                    log.append(f"{j}: anexado a {i} (mesma frase)")
+                    mudou = True
+                    break
     trabalhos = []
     # centro de cada balão antes de apagar qualquer texto (a fase 1 mexe em Q)
     centros = {}
@@ -283,6 +311,27 @@ def diagramar(Q: np.ndarray, blocos: List[list], itens: Dict[int, Tuple[str, str
         sub0 = Q[y0:y1 + 1, x0:x1 + 1]
         esc0 = (sub0.max(axis=2) < 60).sum() > (sub0.min(axis=2) > 200).sum()
         centros[i] = _centro_do_balao(Q, (x0, y0, x1, y1), esc0)
+    # várias falas no mesmo balão fechado (o OCR quebrou o texto e a IA dividiu a tradução):
+    # vira uma fala só, em ordem de leitura, centralizada no balão
+    por_balao = {}
+    for i, c in centros.items():
+        if c:
+            por_balao.setdefault((round(c[0] / 6), round(c[1] / 6), round(c[2] / 6)), []).append(i)
+    for ids in por_balao.values():
+        if len(ids) < 2:
+            continue
+        ids.sort(key=lambda k: (rects[k][1] // 20, rects[k][0]))
+        prim = ids[0]
+        textos = [itens[k][0].strip() for k in ids if (itens[k][0] or "").strip()]
+        estilo = itens[prim][1]
+        rects[prim] = [min(rects[k][0] for k in ids), min(rects[k][1] for k in ids),
+                       max(rects[k][2] for k in ids), max(rects[k][3] for k in ids)]
+        itens[prim] = (" ".join(textos), estilo)
+        for k in ids[1:]:
+            del rects[k]
+            centros.pop(k, None)
+            metricas[k] = {"status": "junto", "com": prim}
+            log.append(f"{k}: mesmo balão de {prim}")
     # fase 1: analisa e apaga tudo (antes de escrever, pra uma fala não apagar a outra)
     for i, (x0, y0, x1, y1) in rects.items():
         m = 90
@@ -308,7 +357,7 @@ def diagramar(Q: np.ndarray, blocos: List[list], itens: Dict[int, Tuple[str, str
         vazada = None
         if aberto and comp[ry0:ry1 + 1, rx0:rx1 + 1].mean() < 0.7:
             # fundo claro irregular (degradê, linhas de velocidade): letra clara vazada com contorno escuro?
-            vazada = _apagar_contornado(Q, (x0, y0, x1, y1), escuro, min_frac=0.2)
+            vazada = _apagar_contornado(Q, (x0, y0, x1, y1), escuro, min_frac=0.2, apagar=False)
         if vazada:
             vazada["i"] = i
             trabalhos.append(vazada)
@@ -317,7 +366,7 @@ def diagramar(Q: np.ndarray, blocos: List[list], itens: Dict[int, Tuple[str, str
                 _letras_contornadas(bg, lab, n, (rx0, ry0, rx1, ry1), comp):
             # não é balão: é texto com contorno solto em cima da arte (o "fundo" achado é só
             # a borda das letras). Apaga tudo recompondo a arte e reescreve com as mesmas cores.
-            t = _apagar_contornado(Q, (x0, y0, x1, y1), escuro)
+            t = _apagar_contornado(Q, (x0, y0, x1, y1), escuro, apagar=False)
             if t:
                 t["i"] = i
                 trabalhos.append(t)
@@ -326,6 +375,12 @@ def diagramar(Q: np.ndarray, blocos: List[list], itens: Dict[int, Tuple[str, str
                 metricas[i] = {"status": "nao_mexeu", "motivo": "contorno sem letras"}
             continue
         hn, hl, hs, _ = cv2.connectedComponentsWithStats(holes.astype(np.uint8), 8)
+        # painel aberto (texto solto no fundo, não balão): o OCR às vezes só pega um pedaço da
+        # frase — procura letras do mesmo tamanho nos lados, na mesma linha
+        tol_x = 85 if aberto else ww  # balão fechado: só tem texto dentro, apaga todas as letras dele
+        alts_rect = [hs[k, 3] for k in range(1, hn) if hs[k, 0] >= rx0 - 2 and hs[k, 0] + hs[k, 2] <= rx1 + 2
+                     and hs[k, 1] >= ry0 - 2 and hs[k, 1] + hs[k, 3] <= ry1 + 2 and hs[k, 3] > 5]
+        alt_txt = float(np.median(alts_rect)) if alts_rect else (ry1 - ry0 + 1)
         glifo = np.zeros(holes.shape, bool)
         meus = []
         hh, ww = holes.shape
@@ -335,8 +390,15 @@ def diagramar(Q: np.ndarray, blocos: List[list], itens: Dict[int, Tuple[str, str
                 continue
             if gx == 0 or gy == 0 or gx + gw >= ww or gy + gh >= hh:
                 continue
-            if gx + gw < rx0 - 30 or gx > rx1 + 30 or gy + gh < ry0 - 30 or gy > ry1 + 30:
+            tol_y = 30 if aberto else hh
+            if gx + gw < rx0 - tol_x or gx > rx1 + tol_x or gy + gh < ry0 - tol_y or gy > ry1 + tol_y:
                 continue
+            if not aberto and (gy + gh < ry0 - 30 or gy > ry1 + 30 or gx + gw < rx0 - 30 or gx > rx1 + 30) and \
+                    not (0.4 * alt_txt <= gh <= 1.8 * alt_txt):
+                continue  # longe do bloco, dentro do balão: só se tiver tamanho de letra
+            if aberto and (gx + gw < rx0 - 30 or gx > rx1 + 30) and \
+                    not (0.4 * alt_txt <= gh <= 1.6 * alt_txt and ry0 - 8 <= gy + gh / 2 <= ry1 + 8):
+                continue  # fora do bloco, só aceita letra do mesmo tamanho e na mesma linha
             glifo |= hl == k
             gcx, gcy = wx0 + gx + gw / 2, wy0 + gy + gh / 2
 
@@ -374,6 +436,37 @@ def diagramar(Q: np.ndarray, blocos: List[list], itens: Dict[int, Tuple[str, str
                               gb=(wx0 + gx0, wy0 + gy0, wx0 + gx1, wy0 + gy1), cap=cap, escuro=escuro,
                               italico=italico, cor=cor_letra, centro=centros.get(i),
                               original=original, apagado=em, cor_bg=tuple(int(v) for v in cor_bg)))
+    # texto com contorno: só agora apaga (todas as falas foram analisadas na imagem intacta). Pedaços
+    # da mesma frase (o OCR quebrou em vários blocos) viram uma fala só, com o texto em ordem.
+    cont = sorted((t for t in trabalhos if "mascara" in t), key=lambda t: t["i"])
+    grupos = []
+    for t in cont:
+        a = t["gb"]
+        for g in grupos:
+            b = g["gb"]
+            if a[0] <= b[2] + 10 and b[0] <= a[2] + 10 and a[1] <= b[3] + 10 and b[1] <= a[3] + 10:
+                g["membros"].append(t)
+                g["gb"] = (min(a[0], b[0]), min(a[1], b[1]), max(a[2], b[2]), max(a[3], b[3]))
+                break
+        else:
+            grupos.append({"gb": a, "membros": [t]})
+    for g in grupos:
+        for t in g["membros"]:
+            wx0, wy0, wx1, wy1 = t["win"]
+            w_ = Q[wy0:wy1, wx0:wx1]
+            w_[:] = cv2.inpaint(np.ascontiguousarray(w_), t.pop("mascara"), 7, cv2.INPAINT_TELEA)
+        prim = g["membros"][0]
+        if len(g["membros"]) > 1:
+            wins = [t["win"] for t in g["membros"]]
+            prim["win"] = (min(w[0] for w in wins), min(w[1] for w in wins), max(w[2] for w in wins), max(w[3] for w in wins))
+            prim["gb"] = g["gb"]
+            prim["interior"] = np.ones((prim["win"][3] - prim["win"][1], prim["win"][2] - prim["win"][0]), np.uint8)
+            textos = [itens[t["i"]][0] for t in g["membros"] if (itens[t["i"]][0] or "").strip()]
+            itens[prim["i"]] = (" ".join(textos), itens[prim["i"]][1])
+            for t in g["membros"][1:]:
+                log.append(f'{t["i"]}: junto com {prim["i"]}')
+                metricas[t["i"]] = {**metricas.get(t["i"], {}), "status": "junto", "com": prim["i"]}
+                trabalhos.remove(t)
     # foto de cada área depois de apagar e antes de escrever: o que ainda tiver letra ali é resto
     # que não foi apagado (a nota de diagramação lê isso com OCR)
     for i, (x0, y0, x1, y1) in rects.items():
