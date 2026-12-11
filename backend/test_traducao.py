@@ -120,6 +120,25 @@ try:
 finally:
     shutil.rmtree(tmp, ignore_errors=True)
 
+print("Gemini pela API")
+from traducao import gemini_api
+check(gemini_api.escolher_modelo(["models/gemini-2.5-flash", "models/gemini-3.0-flash", "models/gemini-3.0-flash-lite",
+                                   "models/gemini-3.5-flash-preview", "models/gemini-2.5-pro"]) == "gemini-3.0-flash",
+      "escolhe o flash estável mais novo")
+dia = {"details": [{"violations": [{"quotaId": "GenerateRequestsPerDayPerProjectPerModel-FreeTier"}]}]}
+minuto = {"details": [{"violations": [{"quotaId": "GenerateRequestsPerMinutePerProjectPerModel-FreeTier"}]},
+                      {"retryDelay": "17s"}]}
+check(gemini_api._limite_do_dia(dia) and not gemini_api._limite_do_dia(minuto), "separa limite do dia x do minuto")
+check(gemini_api._espera_pedida(minuto) == 17.0, "respeita o retryDelay da API")
+_chave = os.environ.pop("GEMINI_API_KEY", None)
+from traducao import ia as _ia
+check(_ia.motor() == "claude", "sem chave do Gemini traduz com o Claude")
+os.environ["GEMINI_API_KEY"] = "x"
+check(_ia.motor() == "gemini", "com chave do Gemini traduz com o Gemini")
+os.environ.pop("GEMINI_API_KEY")
+if _chave:
+    os.environ["GEMINI_API_KEY"] = _chave
+
 print("retomada automática depois do limite do Claude")
 import asyncio, ia_situacao
 from traducao import job, ia as ia_mod

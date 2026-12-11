@@ -99,8 +99,9 @@ def _rodar(args: list, pasta: str, entrada: str = None) -> dict:
 
 
 def motor() -> str:
-    """Quem traduz: "claude" (padrão) ou "gemini" (navegador logado; o Google bloqueia o login em navegador automatizado)."""
-    return os.environ.get("TRADUCAO_IA", "claude").lower()
+    """Quem traduz: "gemini" (API do Google, plano grátis; padrão quando há GEMINI_API_KEY) ou "claude"."""
+    from . import gemini_api
+    return os.environ.get("TRADUCAO_IA", "gemini" if gemini_api.configurado() else "claude").lower()
 
 
 _GUIA = None
@@ -207,7 +208,7 @@ def traduzir_lote(titulo: str, capitulos: List[dict], glossario: dict, resumo_an
         folhas += [(c["num"], p) for p in c.get("folhas") or []]
     folhas_txt = ""
     if folhas and gemini:
-        folhas = folhas[:10]  # o Gemini aceita até 10 arquivos por mensagem
+        folhas = folhas[:30]  # imagens vão junto no pedido
         folhas_txt = "Imagens dos recortes [IMAGEM] anexadas a esta mensagem, nesta ordem (número vermelho = #id):\n" + \
             "\n".join(f"- imagem {i}: capítulo {n}" for i, (n, _) in enumerate(folhas, 1))
     elif folhas:
@@ -226,10 +227,10 @@ def traduzir_lote(titulo: str, capitulos: List[dict], glossario: dict, resumo_an
     prompt = PROMPT_LOTE.format(titulo=titulo, contexto=contexto, exemplos=exemplos_txt, n=len(capitulos),
                                 folhas=folhas_txt, falas="\n".join(blocos_txt))
     if gemini:
-        from . import gemini_web
+        from . import gemini_api
         prompt = prompt.replace("(ferramenta Read)", "(imagens anexadas)") + PROMPT_JSON
-        texto = gemini_web.perguntar(prompt, [os.path.abspath(p) for _, p in folhas])
-        return _validar_lote(gemini_web.extrair_json(texto))
+        texto = gemini_api.gerar(prompt, [os.path.abspath(p) for _, p in folhas])
+        return _validar_lote(gemini_api.extrair_json(texto))
     ferramentas = "Read" if folhas else ""
     args = [*cmd, "-p", "--output-format", "json", "--json-schema", json.dumps(SCHEMA_LOTE),
             "--disallowedTools", "Bash,Edit,Write,NotebookEdit,Glob,Grep,Task,WebSearch,WebFetch",
@@ -280,11 +281,11 @@ Responda:
 
 def escolher_slug(titulo: str, candidatos: list) -> dict:
     if motor() == "gemini":
-        from . import gemini_web
+        from . import gemini_api
         lista = "\n".join(f"- {c['slug']} = {c['nome']}" for c in candidatos[:40]) or "(nenhum)"
-        texto = gemini_web.perguntar(PROMPT_SLUG.format(titulo=titulo, candidatos=lista)
-                                     + '\n\nResponda só com o JSON: {"nome_ingles": "...", "slug": "..."}')
-        out = gemini_web.extrair_json(texto)
+        texto = gemini_api.gerar(PROMPT_SLUG.format(titulo=titulo, candidatos=lista).replace(
+            " (pesquise na internet se precisar)", "") + '\n\nResponda só com o JSON: {"nome_ingles": "...", "slug": "..."}')
+        out = gemini_api.extrair_json(texto)
         return {"nome_ingles": str(out.get("nome_ingles") or ""), "slug": str(out.get("slug") or "")}
     cmd = ia_situacao._cli()
     if not cmd:
@@ -317,9 +318,9 @@ def sondar_limite() -> Optional[bool]:
     """Chamada mínima ao `claude -p` pra saber se o limite de uso já liberou.
     True = respondeu; False = ainda no limite (ou deslogado); None = outro erro."""
     if motor() == "gemini":
-        from . import gemini_web
+        from . import gemini_api
         try:
-            gemini_web.perguntar("Responda só: OK")
+            gemini_api.gerar("Responda só: OK", json_saida=False)
             return True
         except ia_situacao.IaIndisponivel:
             return False

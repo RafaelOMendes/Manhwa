@@ -14,4 +14,3 @@ manhwa_session.session
 *.session-journal
 logs/
 traducao/pendente.json
-.gemini_perfil/
