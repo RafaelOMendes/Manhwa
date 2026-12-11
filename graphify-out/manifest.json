@@ -918,9 +918,9 @@
     "semantic_hash": ""
   },
   "backend/test_traducao.py": {
-    "mtime": 1796958902.454887,
-    "seen": 1796958922.0683062,
-    "ast_hash": "cee885f7ef1410db2178ab9f350b5ffc",
+    "mtime": 1796959394.8210707,
+    "seen": 1796959417.9140706,
+    "ast_hash": "313722cbfad4b27afe410712461a0d23",
     "semantic_hash": ""
   },
   "backend/traducao/__init__.py": {
@@ -948,21 +948,21 @@
     "semantic_hash": ""
   },
   "backend/traducao/ia.py": {
-    "mtime": 1796958893.6489048,
-    "seen": 1796958922.0683062,
-    "ast_hash": "cd503faad143b4a0ecffcf4878698b6d",
+    "mtime": 1796959381.1109095,
+    "seen": 1796959417.9140706,
+    "ast_hash": "9acfcdf17af7ce59de778c9ca85eba3d",
     "semantic_hash": ""
   },
   "backend/traducao/job.py": {
-    "mtime": 1796957997.7824144,
-    "seen": 1796958570.691517,
+    "mtime": 1796958925.2019353,
+    "seen": 1796959417.9140706,
     "ast_hash": "900dc82c8371e8c10b0e980cb754a266",
     "semantic_hash": ""
   },
   "backend/traducao/pipeline.py": {
-    "mtime": 1796957997.783414,
-    "seen": 1796958570.691517,
-    "ast_hash": "1fe293bfc5209edae47dbe939d4fa4fe",
+    "mtime": 1796959360.2264376,
+    "seen": 1796959417.9140706,
+    "ast_hash": "f4ee722b6daa615b055a549b227aa0b0",
     "semantic_hash": ""
   },
   "painel/components/TraducaoSection.tsx": {
@@ -1032,15 +1032,21 @@
     "semantic_hash": ""
   },
   "backend/traducao/gemini_api.py": {
-    "mtime": 1796958893.6489048,
-    "seen": 1796958922.0683062,
-    "ast_hash": "c4a8ef7b7e78cf7dfd8a630ad57bfc52",
+    "mtime": 1796959053.1219196,
+    "seen": 1796959417.9140706,
+    "ast_hash": "e4080a89f637e494e5bbf0d7e3a831cc",
     "semantic_hash": ""
   },
   "backend/traducao/gpt_api.py": {
     "mtime": 1796957954.7829506,
     "seen": 1796958570.691517,
     "ast_hash": "1264c2a1b123981caa1c8a04e2509ec1",
+    "semantic_hash": ""
+  },
+  "backend/traducao/creditos.py": {
+    "mtime": 1796959302.4271984,
+    "seen": 1796959417.9140706,
+    "ast_hash": "fb5b0484813923411a9a510526febe87",
     "semantic_hash": ""
   },
   "frontend/package-lock.json": {

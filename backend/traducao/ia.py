@@ -88,6 +88,9 @@ def _rodar(args: list, pasta: str, entrada: str = None) -> dict:
     if dados.get("is_error"):
         texto = str(dados.get("result") or dados.get("subtype"))
         raise ia_situacao._erro_geral(texto) or RuntimeError(f"Claude Code devolveu erro: {texto[:300]}")
+    usados = list((dados.get("modelUsage") or {}).keys())
+    _uso.info = {"motor": "Anthropic Claude",
+                 "modelo": os.environ.get("TRADUCAO_IA_MODEL") or (usados[0] if usados else "claude")}
     out = dados.get("structured_output")
     if not isinstance(out, dict):
         texto = (dados.get("result") or "").strip()
@@ -108,13 +111,21 @@ def motor() -> str:
     return "api" if (gemini_api.configurado() or gpt_api.configurado()) else "claude"
 
 
+import threading as _threading
+_uso = _threading.local()  # qual IA/modelo respondeu o último pedido desta thread (vai pros créditos)
+
+
+def ultimo_uso() -> dict:
+    return dict(getattr(_uso, "info", None) or {})
+
+
 TENTATIVAS_GEMINI = int(os.environ.get("TRADUCAO_GEMINI_TENTATIVAS", "3"))
 ESPERA_GEMINI = float(os.environ.get("TRADUCAO_GEMINI_ESPERA", "60"))
 
 
 def _gerar_json(prompt: str, imagens: Optional[List[str]] = None, validar=None) -> dict:
-    """Gemini: 3 tentativas, uma por minuto. Modelo sobrecarregado (503) ou sem cota do dia
-    passa pro próximo modelo Flash (cada um tem cota própria no plano grátis). Se não der, GPT."""
+    """Gemini (sempre o melhor modelo da conta — nunca troca por um pior): 3 tentativas, uma por
+    minuto. Se não der, GPT; sem GPT, a fila para e retoma sozinha."""
     import time
     from . import gemini_api, gpt_api
     erro = None
@@ -130,6 +141,7 @@ def _gerar_json(prompt: str, imagens: Optional[List[str]] = None, validar=None) 
             m = fila[i % len(fila)]
             try:
                 out = gemini_api.extrair_json(gemini_api.gerar(prompt, imagens, modelo_usado=m))
+                _uso.info = {"motor": "Google Gemini", "modelo": m}
                 return validar(out) if validar else out
             except gemini_api.LimiteDoDia as exc:  # cota do dia deste modelo: tira da fila
                 erro = exc
@@ -147,6 +159,7 @@ def _gerar_json(prompt: str, imagens: Optional[List[str]] = None, validar=None) 
     if gpt_api.configurado():
         print(f"🔁 Gemini falhou ({str(erro)[:120]}): usando o GPT.")
         out = gpt_api.extrair_json(gpt_api.gerar(prompt, imagens))
+        _uso.info = {"motor": "OpenAI GPT", "modelo": os.environ.get("OPENAI_MODEL") or gpt_api._modelo_cache or "gpt"}
         return validar(out) if validar else out
     if isinstance(erro, (ia_situacao.IaIndisponivel, gemini_api.Sobrecarregado)) or "limite" in str(erro).lower():
         # sem reserva: a fila para e retoma sozinha (testa de 15 em 15 min)
@@ -296,14 +309,18 @@ def traduzir_lote(titulo: str, capitulos: List[dict], glossario: dict, resumo_an
     if gemini:
         prompt = prompt.replace("(ferramenta Read)", "(imagens anexadas)") + PROMPT_JSON
         imagens = [os.path.abspath(p) for _, p in folhas] + [os.path.abspath(p) for _, p in paginas]
-        return _gerar_json(prompt, imagens, _validar_lote)
+        out = _gerar_json(prompt, imagens, _validar_lote)
+        out["_ia"] = dict(ultimo_uso(), metodo="ocr+paginas" if paginas else "ocr")
+        return out
     ferramentas = "Read" if folhas else ""
     args = [*cmd, "-p", "--output-format", "json", "--json-schema", json.dumps(SCHEMA_LOTE),
             "--disallowedTools", "Bash,Edit,Write,NotebookEdit,Glob,Grep,Task,WebSearch,WebFetch",
             "--strict-mcp-config", "--no-session-persistence"]
     if ferramentas:
         args += ["--allowedTools", ferramentas]
-    return _rodar(args, pasta, entrada=prompt)
+    out = _rodar(args, pasta, entrada=prompt)
+    out["_ia"] = dict(ultimo_uso(), metodo="ocr+paginas" if paginas else "ocr")
+    return out
 
 
 PROMPT_JSON = """

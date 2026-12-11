@@ -11,6 +11,7 @@ import shutil
 import tempfile
 import zipfile
 from datetime import datetime, timezone
+from typing import Optional
 from xml.sax.saxutils import escape
 
 import cv2
@@ -19,11 +20,11 @@ from PIL import Image
 
 import threading
 
-from . import asura, deteccao, diagramacao, ia, ocr, referencia
+from . import asura, creditos, deteccao, diagramacao, ia, ocr, referencia
 
 REGISTRO = ".traducao_claude.json"
-# Imagem final: JPEG na qualidade máxima, sem subamostragem de cor (4:4:4), resolução original.
-QUALIDADE_JPG = int(os.environ.get("TRADUCAO_QUALIDADE_JPG", "100"))
+# Imagem final: JPEG 95 sem subamostragem de cor (4:4:4), resolução original — igual ao 100 a olho, metade do tamanho.
+QUALIDADE_JPG = int(os.environ.get("TRADUCAO_QUALIDADE_JPG", "95"))
 # Manda as páginas (com os balões numerados) pra IA ver o contexto da cena.
 COM_PAGINAS = os.environ.get("TRADUCAO_PAGINAS", "1") != "0"
 MARCA = "Tradução Claude (Asura EN)"
@@ -147,7 +148,8 @@ def _num(n: float) -> str:
     return str(int(n)) if float(n).is_integer() else str(n)
 
 
-def _gravar_cbz(titulo: str, pasta: str, slug: str, n: float, Q, limites, falas: int) -> str:
+def _gravar_cbz(titulo: str, pasta: str, slug: str, n: float, Q, limites, falas: int,
+                info: Optional[dict] = None) -> str:
     os.makedirs(pasta, exist_ok=True)
     nome = nome_arquivo(pasta, n)
     destino = os.path.join(pasta, nome)
@@ -162,14 +164,22 @@ def _gravar_cbz(titulo: str, pasta: str, slug: str, n: float, Q, limites, falas:
             if b <= a:
                 continue
             k += 1
-            ok, buf = cv2.imencode(".jpg", Q[a:b], prm)
+            pag = Q[a:b]
+            if k == 1 and info:  # marca d'água: qual IA/modelo traduziu
+                pag = creditos.marca(pag, info)
+            ok, buf = cv2.imencode(".jpg", pag, prm)
             z.writestr(f"{k:03d}.jpg", buf.tobytes())
+        if info:  # página de créditos no fim (IA, modelo, como foi feito)
+            ok, buf = cv2.imencode(".jpg", creditos.pagina(Q.shape[1], info), prm)
+            z.writestr(creditos.NOME_CREDITOS, buf.tobytes())
         z.writestr("ComicInfo.xml", _comicinfo(pasta, titulo, n, url).encode("utf-8"))
     os.replace(tmp_cbz, destino)
     with _trava_registro:
         reg = ler_registro(pasta)
         reg["arquivos"][nome] = {"cap": n, "slug": slug, "tamanho": os.path.getsize(destino),
-                                 "data": datetime.now(timezone.utc).isoformat(), "falas": falas}
+                                 "data": datetime.now(timezone.utc).isoformat(), "falas": falas,
+                                 **({k: info[k] for k in ("motor", "modelo", "metodo") if k in info} if info else {}),
+                                 "creditos": bool(info)}
         gravar_registro(pasta, reg)
     return nome
 
@@ -224,10 +234,11 @@ def preparar(slug: str, n: float, tmp: str) -> dict:
             "base": ocr.tamanho_relativo(falas), "folhas": folhas, "paginas": paginas}
 
 
-def finalizar(titulo: str, pasta: str, slug: str, prep: dict, itens: dict) -> dict:
+def finalizar(titulo: str, pasta: str, slug: str, prep: dict, itens: dict, info: Optional[dict] = None) -> dict:
     Q = np.load(prep["tira"])
     log = diagramacao.diagramar(Q, prep["blocos"], itens)
-    nome = _gravar_cbz(titulo, pasta, slug, prep["n"], Q, prep["limites"], len(itens))
+    info = dict(info or {}, data=datetime.now(timezone.utc).isoformat())
+    nome = _gravar_cbz(titulo, pasta, slug, prep["n"], Q, prep["limites"], len(itens), info)
     del Q
     try:
         os.remove(prep["tira"])
@@ -329,7 +340,7 @@ def traduzir_capitulos(titulo: str, pasta: str, slug: str, nums: list, progresso
                     itens = _itens(por_cap.get(p["num"]))
                     if not itens and p["falas"]:
                         raise RuntimeError(f"a IA não devolveu o capítulo {p['num']}")
-                    pendentes.append(pool_fim.submit(finalizar, titulo, pasta, slug, p, itens))
+                    pendentes.append(pool_fim.submit(finalizar, titulo, pasta, slug, p, itens, out.get("_ia")))
                 while pendentes and pendentes[0].done():
                     r = pendentes.pop(0).result()
                     feitos.append(r)
@@ -388,7 +399,7 @@ def traduzir_capitulo(titulo: str, pasta: str, slug: str, n: float, progresso=No
     nome = nome_arquivo(pasta, n)
     destino = os.path.join(pasta, nome)
     url = f"{asura.BASE}/comics/{slug}/chapter/{num}"
-    prm = [cv2.IMWRITE_JPEG_QUALITY, 95]
+    prm = [cv2.IMWRITE_JPEG_QUALITY, QUALIDADE_JPG]
     if hasattr(cv2, "IMWRITE_JPEG_SAMPLING_FACTOR"):
         prm += [cv2.IMWRITE_JPEG_SAMPLING_FACTOR, cv2.IMWRITE_JPEG_SAMPLING_FACTOR_444]
     tmp_cbz = destino + ".part"
@@ -402,9 +413,12 @@ def traduzir_capitulo(titulo: str, pasta: str, slug: str, n: float, progresso=No
             z.writestr(f"{k:03d}.jpg", buf.tobytes())
         z.writestr("ComicInfo.xml", _comicinfo(pasta, titulo, n, url).encode("utf-8"))
     os.replace(tmp_cbz, destino)
+    info = dict(ia.ultimo_uso(), metodo="imagem", data=datetime.now(timezone.utc).isoformat())
+    creditos.marcar_cbz(destino, info)
     reg = ler_registro(pasta)
     reg["arquivos"][nome] = {"cap": n, "slug": slug, "tamanho": os.path.getsize(destino),
-                             "data": datetime.now(timezone.utc).isoformat(), "falas": len(itens)}
+                             "data": info["data"], "falas": len(itens), "motor": info.get("motor"),
+                             "modelo": info.get("modelo"), "metodo": "imagem", "creditos": True}
     for g in out.get("glossario", []) or []:
         if g.get("en") and g.get("pt"):
             reg["glossario"][g["en"]] = g["pt"]

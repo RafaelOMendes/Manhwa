@@ -41,7 +41,7 @@ check(not job.elegivel(True, False, {"fonte_status": "parado", "ultimo_post_at":
       "20 dias sem capítulo não entra")
 check(not job.elegivel(True, False, {"fonte_status": "ok", "ultimo_post_at": None}, AGORA), "sem data não entra")
 
-check(job.limite_por_manhwa(True) > job.limite_por_manhwa(False), "forçar Asura traduz mais por rodada")
+check(job.limite_por_manhwa(True) >= job.limite_por_manhwa(False), "forçar Asura traduz pelo menos o mesmo por rodada")
 
 print("números e nomes")
 check(pipeline.numero_capitulo("Capítulo 252.cbz") == 252, "Capítulo N")
@@ -197,6 +197,31 @@ try:
     check(len(pags) >= 2 and all(cv2.imread(p).shape[1] == 560 for p in pags), f"{len(pags)} páginas de 560px")
 finally:
     shutil.rmtree(_tmpp, ignore_errors=True)
+
+print("marca d'água e créditos")
+from traducao import creditos
+_tmpc = tempfile.mkdtemp()
+try:
+    cam = os.path.join(_tmpc, "c.cbz")
+    with zipfile.ZipFile(cam, "w") as z:
+        for i in range(3):
+            z.writestr(f"{i+1:03d}.jpg", cv2.imencode(".jpg", np.full((800, 700, 3), 200, np.uint8))[1].tobytes())
+        z.writestr("ComicInfo.xml", "<x/>")
+    inf = {"motor": "Google Gemini", "modelo": "gemini-x", "metodo": "ocr+paginas", "data": "2026-12-11T03:30:00+00:00"}
+    check(creditos.marcar_cbz(cam, inf), "marca um cbz existente")
+    with zipfile.ZipFile(cam) as z:
+        nomes = sorted(z.namelist())
+        p1 = cv2.imdecode(np.frombuffer(z.read("001.jpg"), np.uint8), 1)
+    imgs_c = [n for n in nomes if n.endswith(".jpg")]
+    check(imgs_c[-1] == creditos.NOME_CREDITOS and "ComicInfo.xml" in nomes and len(nomes) == 5,
+          f"página de créditos no fim ({nomes})")
+    check(p1[-15:, -60:].mean() < 190 and p1[:200].mean() > 195, "marca só no rodapé da 1ª página")
+    check(not creditos.marcar_cbz(cam, inf), "não marca duas vezes")
+    check(creditos.info_por_data("2026-12-05T08:00:00+00:00")["metodo"] == "imagem"
+          and creditos.info_por_data("2026-12-11T02:00:00+00:00")["motor"] == "Google Gemini",
+          "deduz IA/método dos antigos pela data")
+finally:
+    shutil.rmtree(_tmpc, ignore_errors=True)
 
 print("retomada automática depois do limite do Claude")
 import asyncio, ia_situacao

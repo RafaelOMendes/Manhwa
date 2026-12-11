@@ -71,7 +71,8 @@ def modelos() -> List[str]:
         r.raise_for_status()
         nomes = [m["name"] for m in r.json().get("models", [])
                  if "generateContent" in (m.get("supportedGenerationMethods") or [])]
-        _modelos_cache = escolher_modelos(nomes)[:4] or ["gemini-flash-latest"]
+        # só o melhor: o usuário quer sempre a qualidade máxima (nada de cair pra Flash mais velho)
+        _modelos_cache = escolher_modelos(nomes)[:1] or ["gemini-flash-latest"]
     fixo = os.environ.get("GEMINI_MODEL")
     return ([fixo] + [m for m in _modelos_cache if m != fixo]) if fixo else list(_modelos_cache)
 
