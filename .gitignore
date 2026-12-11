@@ -9,3 +9,7 @@ automation/usage_state.json
 automation/venv/
 automation/__pycache__/
 automation/logs/
+
+# pares extraídos e resultados das medições de tradução (dados grandes, regeráveis)
+avaliacao/pares/
+avaliacao/resultados/

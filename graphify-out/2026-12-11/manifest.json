@@ -918,9 +918,9 @@
     "semantic_hash": ""
   },
   "backend/test_traducao.py": {
-    "mtime": 1797010824.4674966,
-    "seen": 1797010867.3409264,
-    "ast_hash": "abf412bbf7df424122cba1a91960c133",
+    "mtime": 1797012559.043578,
+    "seen": 1797012578.1223407,
+    "ast_hash": "cd9389934cbcfe9e4df3822c913234d7",
     "semantic_hash": ""
   },
   "backend/traducao/__init__.py": {
@@ -1086,9 +1086,9 @@
     "semantic_hash": ""
   },
   "backend/traducao/gemini_web.py": {
-    "mtime": 1797010753.266452,
-    "seen": 1797010867.3409264,
-    "ast_hash": "893c09f7e5c9aa362bd7792bbbaf6c35",
+    "mtime": 1797012357.8718717,
+    "seen": 1797012578.1223407,
+    "ast_hash": "a1ba4e77642ed41f38b67d9f634b3a76",
     "semantic_hash": ""
   },
   "frontend/package-lock.json": {
