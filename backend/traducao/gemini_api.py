@@ -6,15 +6,14 @@ Configuração (backend/.env):
     GEMINI_API_KEY=...        # chave criada em https://aistudio.google.com/apikey
     GEMINI_MODEL=...          # opcional; sem ela escolhe o melhor "flash" estável da conta
 
-Limites do plano grátis (por projeto): pedidos por minuto e por dia. Estourou o do
-minuto → espera o tempo que a API pede e tenta de novo. Estourou o do dia (zera à
-meia-noite do Pacífico) → `IaIndisponivel(MSG_LIMITE)`, e a fila espera e retoma
-sozinha (ver `job.agendar_retomada`)."""
+Limites do plano grátis (por projeto): pedidos/tokens por minuto e pedidos por dia.
+Cada chamada é UMA tentativa; `ia._gerar_json` tenta 3x (uma por minuto) e depois
+passa pro GPT (`gpt_api`), se configurado. Sem reserva, a fila para e retoma sozinha
+(ver `job.agendar_retomada`)."""
 import base64
 import json
 import os
 import re
-import time
 from typing import List, Optional
 
 import requests
@@ -91,48 +90,74 @@ def _espera_pedida(erro: dict) -> float:
     return 30.0
 
 
+class LimiteDoDia(ia_situacao.IaIndisponivel):
+    """Cota do dia acabou (zera à meia-noite do Pacífico): não adianta repetir."""
+
+
+def _mime(caminho: str) -> str:
+    return "image/png" if caminho.lower().endswith(".png") else "image/jpeg"
+
+
+LIMITE_PEDIDO = 18 * 1024 * 1024  # a API recusa pedido com mais de 20 MB de dados embutidos
+
+
+def _imagens_cabendo(caminhos: List[str]) -> List[tuple]:
+    """Bytes das imagens; se passar do limite do pedido, recomprime as páginas (JPEG)."""
+    lidas = []
+    for c in caminhos:
+        with open(c, "rb") as f:
+            lidas.append((_mime(c), f.read()))
+    total = sum(len(d) for _, d in lidas) * 4 // 3  # base64
+    if total <= LIMITE_PEDIDO:
+        return lidas
+    import cv2
+    import numpy as np
+    fator = LIMITE_PEDIDO / total
+    escala = max(0.5, min(1.0, fator ** 0.5 * 1.1))
+    qual = 70 if fator > 0.6 else 55
+    saida = []
+    for mime, d in lidas:
+        if mime != "image/jpeg":
+            saida.append((mime, d))
+            continue
+        im = cv2.imdecode(np.frombuffer(d, np.uint8), cv2.IMREAD_COLOR)
+        im = cv2.resize(im, None, fx=escala, fy=escala, interpolation=cv2.INTER_AREA)
+        saida.append(("image/jpeg", cv2.imencode(".jpg", im, [cv2.IMWRITE_JPEG_QUALITY, qual])[1].tobytes()))
+    return saida
+
+
 def gerar(prompt: str, imagens: Optional[List[str]] = None, json_saida: bool = True) -> str:
-    """Manda o prompt (+ imagens PNG) e devolve o texto da resposta."""
+    """UMA tentativa (quem repete é `ia._gerar_json`: 3x, uma por minuto, depois o GPT).
+    Devolve o texto da resposta."""
     if not configurado():
         raise ia_situacao.IaIndisponivel(MSG_CHAVE)
     partes = [{"text": prompt}]
-    for caminho in imagens or []:
-        with open(caminho, "rb") as f:
-            partes.append({"inline_data": {"mime_type": "image/png", "data": base64.b64encode(f.read()).decode()}})
+    for mime, dados in _imagens_cabendo(imagens or []):
+        partes.append({"inline_data": {"mime_type": mime, "data": base64.b64encode(dados).decode()}})
     corpo = {"contents": [{"role": "user", "parts": partes}],
              "generationConfig": {"temperature": 0.4, "maxOutputTokens": 65536}}
     if json_saida:
         corpo["generationConfig"]["responseMimeType"] = "application/json"
     url = f"{BASE}/models/{modelo()}:generateContent"
-    for tentativa in range(6):
-        try:
-            r = requests.post(url, headers=_headers(), data=json.dumps(corpo), timeout=TIMEOUT)
-        except requests.RequestException as exc:
-            if tentativa == 5:
-                raise RuntimeError(f"Gemini fora do ar: {exc}")
-            time.sleep(20 * (tentativa + 1))
-            continue
-        _checar_chave(r)
-        if r.status_code == 429:
-            erro = (r.json() if r.content else {}).get("error", {})
-            if _limite_do_dia(erro):
-                raise ia_situacao.IaIndisponivel(MSG_LIMITE)
-            time.sleep(min(_espera_pedida(erro) + 2, 120))  # limite por minuto: espera e tenta de novo
-            continue
-        if r.status_code >= 500:
-            time.sleep(20 * (tentativa + 1))
-            continue
-        if r.status_code != 200:
-            raise RuntimeError(f"Gemini respondeu {r.status_code}: {r.text[:300]}")
-        dados = r.json()
-        cands = dados.get("candidates") or []
-        if not cands:
-            raise RuntimeError(f"Gemini não respondeu nada: {json.dumps(dados.get('promptFeedback'))[:300]}")
-        texto = "".join(p.get("text", "") for p in (cands[0].get("content") or {}).get("parts") or [])
-        if cands[0].get("finishReason") == "MAX_TOKENS":
-            raise RuntimeError("A resposta do Gemini foi cortada (lote grande demais).")
-        return texto
-    raise ia_situacao.IaIndisponivel(MSG_LIMITE)
+    try:
+        r = requests.post(url, headers=_headers(), data=json.dumps(corpo), timeout=TIMEOUT)
+    except requests.RequestException as exc:
+        raise RuntimeError(f"Gemini fora do ar: {exc}")
+    _checar_chave(r)
+    if r.status_code == 429:
+        erro = (r.json() if r.content else {}).get("error", {})
+        if _limite_do_dia(erro):
+            raise LimiteDoDia(MSG_LIMITE)
+        raise RuntimeError(f"Gemini: limite por minuto (pede {_espera_pedida(erro):.0f}s)")
+    if r.status_code != 200:
+        raise RuntimeError(f"Gemini respondeu {r.status_code}: {r.text[:300]}")
+    dados = r.json()
+    cands = dados.get("candidates") or []
+    if not cands:
+        raise RuntimeError(f"Gemini não respondeu nada: {json.dumps(dados.get('promptFeedback'))[:300]}")
+    if cands[0].get("finishReason") == "MAX_TOKENS":
+        raise RuntimeError("A resposta do Gemini foi cortada (lote grande demais).")
+    return "".join(p.get("text", "") for p in (cands[0].get("content") or {}).get("parts") or [])
 
 
 def extrair_json(texto: str) -> dict:

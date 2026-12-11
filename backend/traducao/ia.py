@@ -99,9 +99,46 @@ def _rodar(args: list, pasta: str, entrada: str = None) -> dict:
 
 
 def motor() -> str:
-    """Quem traduz: "gemini" (API do Google, plano grátis; padrão quando há GEMINI_API_KEY) ou "claude"."""
-    from . import gemini_api
-    return os.environ.get("TRADUCAO_IA", "gemini" if gemini_api.configurado() else "claude").lower()
+    """Quem traduz: "api" (Gemini, com GPT de reserva — padrão quando há GEMINI_API_KEY
+    ou OPENAI_API_KEY) ou "claude". TRADUCAO_IA=claude força o Claude."""
+    from . import gemini_api, gpt_api
+    forcado = os.environ.get("TRADUCAO_IA", "").lower()
+    if forcado == "claude":
+        return "claude"
+    return "api" if (gemini_api.configurado() or gpt_api.configurado()) else "claude"
+
+
+TENTATIVAS_GEMINI = int(os.environ.get("TRADUCAO_GEMINI_TENTATIVAS", "3"))
+ESPERA_GEMINI = float(os.environ.get("TRADUCAO_GEMINI_ESPERA", "60"))
+
+
+def _gerar_json(prompt: str, imagens: Optional[List[str]] = None, validar=None) -> dict:
+    """Gemini até 3 vezes (uma por minuto); se não der, GPT. Sem reserva, o último erro sobe."""
+    import time
+    from . import gemini_api, gpt_api
+    erro = None
+    if gemini_api.configurado():
+        for t in range(TENTATIVAS_GEMINI):
+            try:
+                out = gemini_api.extrair_json(gemini_api.gerar(prompt, imagens))
+                return validar(out) if validar else out
+            except gemini_api.LimiteDoDia as exc:  # cota do dia: repetir não adianta
+                erro = exc
+                break
+            except ia_situacao.IaIndisponivel as exc:  # chave inválida
+                erro = exc
+                break
+            except Exception as exc:
+                erro = exc
+            if t < TENTATIVAS_GEMINI - 1:
+                time.sleep(ESPERA_GEMINI)
+    if gpt_api.configurado():
+        print(f"🔁 Gemini falhou ({str(erro)[:120]}): usando o GPT.")
+        out = gpt_api.extrair_json(gpt_api.gerar(prompt, imagens))
+        return validar(out) if validar else out
+    if isinstance(erro, ia_situacao.IaIndisponivel):
+        raise erro
+    raise ia_situacao.IaIndisponivel(gemini_api.MSG_LIMITE) if "limite" in str(erro).lower() else erro
 
 
 _GUIA = None
@@ -190,7 +227,7 @@ def traduzir_lote(titulo: str, capitulos: List[dict], glossario: dict, resumo_an
                   exemplos: List[dict] = None) -> dict:
     """capitulos = [{"num": "12", "falas": [ocr.ler_blocos...], "base": altura típica, "folhas": [png]}].
     Uma chamada só pra todos, com o contexto (resumo + glossário) passado adiante."""
-    gemini = motor() == "gemini"
+    gemini = motor() == "api"  # Gemini/GPT: as imagens vão junto no pedido
     cmd = None if gemini else ia_situacao._cli()
     if not gemini and not cmd:
         raise ia_situacao.IaIndisponivel("Claude Code CLI não encontrado (defina CLAUDE_CLI_PATH).")
@@ -206,14 +243,31 @@ def traduzir_lote(titulo: str, capitulos: List[dict], glossario: dict, resumo_an
         for f in c["falas"]:
             blocos_txt.append(f"#{f['id']} {_marcas(f, c.get('base'))}{f['en']}")
         folhas += [(c["num"], p) for p in c.get("folhas") or []]
+    paginas = [(c["num"], p) for c in capitulos for p in c.get("paginas") or []]
     folhas_txt = ""
     if folhas and gemini:
-        folhas = folhas[:30]  # imagens vão junto no pedido
+        folhas = folhas[:40]  # recortes de dúvida vão junto no pedido
         folhas_txt = "Imagens dos recortes [IMAGEM] anexadas a esta mensagem, nesta ordem (número vermelho = #id):\n" + \
             "\n".join(f"- imagem {i}: capítulo {n}" for i, (n, _) in enumerate(folhas, 1))
     elif folhas:
         folhas_txt = "Imagens dos recortes [IMAGEM] (número vermelho = #id):\n" + "\n".join(
             f"- capítulo {n}: {os.path.abspath(p)}" for n, p in folhas)
+    if paginas:
+        if gemini:
+            inicio, linhas = len(folhas) + 1, []
+            for c in capitulos:
+                n = len(c.get("paginas") or [])
+                if n:
+                    linhas.append(f"- capítulo {c['num']}: imagens {inicio} a {inicio + n - 1}")
+                    inicio += n
+            onde = "anexadas (depois das imagens de recorte), em ordem de leitura:\n" + "\n".join(linhas)
+        else:
+            onde = "(ferramenta Read), em ordem de leitura:\n" + "\n".join(
+                f"- capítulo {n}: {os.path.abspath(p)}" for n, p in paginas)
+        folhas_txt += ("\n\nPÁGINAS DO CAPÍTULO " + onde + "\nCada balão está marcado com um retângulo vermelho e o "
+                       "seu #id. OLHE A CENA antes de traduzir cada fala: quem fala com quem (gênero: OBRIGADO/OBRIGADA, "
+                       "ELE/ELA; tratamento: VOCÊ/SENHOR/MESTRE), a emoção e a ação do quadro, se é pensamento, narração "
+                       "ou fala, e o que está acontecendo — use isso pra escolher o sentido certo de frase ambígua e o tom.")
     guia = guia_estilo()
     if guia:
         contexto += ("Referência geral de estilo — como scans BR traduziram outras obras parecidas "
@@ -227,10 +281,9 @@ def traduzir_lote(titulo: str, capitulos: List[dict], glossario: dict, resumo_an
     prompt = PROMPT_LOTE.format(titulo=titulo, contexto=contexto, exemplos=exemplos_txt, n=len(capitulos),
                                 folhas=folhas_txt, falas="\n".join(blocos_txt))
     if gemini:
-        from . import gemini_api
         prompt = prompt.replace("(ferramenta Read)", "(imagens anexadas)") + PROMPT_JSON
-        texto = gemini_api.gerar(prompt, [os.path.abspath(p) for _, p in folhas])
-        return _validar_lote(gemini_api.extrair_json(texto))
+        imagens = [os.path.abspath(p) for _, p in folhas] + [os.path.abspath(p) for _, p in paginas]
+        return _gerar_json(prompt, imagens, _validar_lote)
     ferramentas = "Read" if folhas else ""
     args = [*cmd, "-p", "--output-format", "json", "--json-schema", json.dumps(SCHEMA_LOTE),
             "--disallowedTools", "Bash,Edit,Write,NotebookEdit,Glob,Grep,Task,WebSearch,WebFetch",
@@ -280,12 +333,10 @@ Responda:
 
 
 def escolher_slug(titulo: str, candidatos: list) -> dict:
-    if motor() == "gemini":
-        from . import gemini_api
+    if motor() == "api":
         lista = "\n".join(f"- {c['slug']} = {c['nome']}" for c in candidatos[:40]) or "(nenhum)"
-        texto = gemini_api.gerar(PROMPT_SLUG.format(titulo=titulo, candidatos=lista).replace(
+        out = _gerar_json(PROMPT_SLUG.format(titulo=titulo, candidatos=lista).replace(
             " (pesquise na internet se precisar)", "") + '\n\nResponda só com o JSON: {"nome_ingles": "...", "slug": "..."}')
-        out = gemini_api.extrair_json(texto)
         return {"nome_ingles": str(out.get("nome_ingles") or ""), "slug": str(out.get("slug") or "")}
     cmd = ia_situacao._cli()
     if not cmd:
@@ -317,15 +368,20 @@ def escolher_slug(titulo: str, candidatos: list) -> dict:
 def sondar_limite() -> Optional[bool]:
     """Chamada mínima ao `claude -p` pra saber se o limite de uso já liberou.
     True = respondeu; False = ainda no limite (ou deslogado); None = outro erro."""
-    if motor() == "gemini":
-        from . import gemini_api
-        try:
-            gemini_api.gerar("Responda só: OK", json_saida=False)
-            return True
-        except ia_situacao.IaIndisponivel:
-            return False
-        except Exception:
-            return None
+    if motor() == "api":
+        from . import gemini_api, gpt_api
+        livre = None
+        for m in (gemini_api, gpt_api):
+            if not m.configurado():
+                continue
+            try:
+                m.gerar("Responda só: OK", json_saida=False)
+                return True
+            except ia_situacao.IaIndisponivel:
+                livre = False
+            except Exception:
+                pass
+        return livre
     cmd = ia_situacao._cli()
     if not cmd:
         return None

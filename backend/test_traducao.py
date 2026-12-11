@@ -9,7 +9,10 @@ import tempfile
 import zipfile
 from datetime import datetime, timedelta, timezone
 
+import cv2
 import numpy as np
+
+import ia_situacao
 
 from traducao import deteccao, diagramacao, job, pipeline
 
@@ -134,10 +137,51 @@ _chave = os.environ.pop("GEMINI_API_KEY", None)
 from traducao import ia as _ia
 check(_ia.motor() == "claude", "sem chave do Gemini traduz com o Claude")
 os.environ["GEMINI_API_KEY"] = "x"
-check(_ia.motor() == "gemini", "com chave do Gemini traduz com o Gemini")
+check(_ia.motor() == "api", "com chave do Gemini traduz pela API")
 os.environ.pop("GEMINI_API_KEY")
 if _chave:
     os.environ["GEMINI_API_KEY"] = _chave
+
+print("reserva GPT: Gemini 3x, depois GPT")
+from traducao import gpt_api
+check(gpt_api.escolher_modelo(["gpt-4o", "gpt-5", "gpt-5.2", "gpt-5.2-mini", "gpt-5-nano", "o3"]) == "gpt-5.2",
+      "GPT: escolhe o principal mais novo")
+_orig = (gemini_api.gerar, gpt_api.gerar, gemini_api.configurado, gpt_api.configurado, _ia.ESPERA_GEMINI)
+chamadas = []
+def _gem_falha(prompt, imagens=None, json_saida=True):
+    chamadas.append("gemini"); raise RuntimeError("Gemini: limite por minuto")
+def _gpt_ok(prompt, imagens=None, json_saida=True):
+    chamadas.append("gpt"); return '{"ok": 1}'
+gemini_api.gerar, gpt_api.gerar = _gem_falha, _gpt_ok
+gemini_api.configurado = gpt_api.configurado = lambda: True
+_ia.ESPERA_GEMINI = 0
+try:
+    check(_ia._gerar_json("x") == {"ok": 1} and chamadas == ["gemini"] * 3 + ["gpt"],
+          f"tenta o Gemini 3x e passa pro GPT ({chamadas})")
+    chamadas.clear()
+    def _gem_dia(prompt, imagens=None, json_saida=True):
+        chamadas.append("gemini"); raise gemini_api.LimiteDoDia(gemini_api.MSG_LIMITE)
+    gemini_api.gerar = _gem_dia
+    _ia._gerar_json("x")
+    check(chamadas == ["gemini", "gpt"], "cota do dia do Gemini vai direto pro GPT")
+    gpt_api.configurado = lambda: False
+    try:
+        _ia._gerar_json("x"); check(False, "sem GPT devia parar")
+    except ia_situacao.IaIndisponivel as e:
+        check("limite" in str(e).lower(), "sem GPT: para no limite (e a fila retoma sozinha)")
+finally:
+    gemini_api.gerar, gpt_api.gerar, gemini_api.configurado, gpt_api.configurado, _ia.ESPERA_GEMINI = _orig
+
+print("páginas com os balões numerados")
+_tmpp = tempfile.mkdtemp()
+try:
+    Qp = np.full((7000, 900, 3), 255, np.uint8)
+    blp = [[100, 2500, 400, 2700, False], [100, 5000, 400, 5100, False]]
+    pags = deteccao.paginas_contexto(Qp, blp, _tmpp, altura=2600)
+    alturas = [cv2.imread(p).shape[0] for p in pags]
+    check(len(pags) >= 2 and all(cv2.imread(p).shape[1] == 560 for p in pags), f"{len(pags)} páginas de 560px")
+finally:
+    shutil.rmtree(_tmpp, ignore_errors=True)
 
 print("retomada automática depois do limite do Claude")
 import asyncio, ia_situacao

@@ -159,6 +159,44 @@ def folhas_de_leitura(Q: np.ndarray, blocos: List[list], pasta: str, prefixo: st
     return caminhos
 
 
+def paginas_contexto(Q: np.ndarray, blocos: List[list], pasta: str, prefixo: str = "pag",
+                     largura: int = 560, altura: int = 2600, qualidade: int = 75) -> List[str]:
+    """A tira em "páginas" com cada balão marcado (retângulo + #id vermelho), pra IA ver a
+    cena — quem fala, expressão, ação — e traduzir com o contexto. Corta só onde não tem
+    balão, pra nenhum ficar partido entre duas imagens."""
+    H, W = Q.shape[:2]
+    ocupado = np.zeros(H + 1, bool)
+    for x0, y0, x1, y1, _ in blocos:
+        ocupado[max(0, y0 - 20):min(H, y1 + 20)] = True
+    marcada = Q.copy()
+    esp = max(2, W // 300)
+    for i, (x0, y0, x1, y1, _) in enumerate(blocos):
+        cv2.rectangle(marcada, (x0, y0), (x1, y1), (0, 0, 255), esp)
+        txt = f"#{i}"
+        (tw, th), _ = cv2.getTextSize(txt, 0, 1.0, 2)
+        ty = max(th + 6, y0)
+        cv2.rectangle(marcada, (x0, ty - th - 6), (x0 + tw + 8, ty + 2), (255, 255, 255), -1)
+        cv2.putText(marcada, txt, (x0 + 4, ty - 3), 0, 1.0, (0, 0, 255), 2)
+    caminhos, a, k = [], 0, 0
+    while a < H:
+        b = min(H, a + altura)
+        if b < H:
+            livres = np.flatnonzero(~ocupado[a + altura // 2:b])
+            if livres.size:
+                b = a + altura // 2 + int(livres[-1])
+            else:  # balão gigante: segue até o fim dele
+                depois = np.flatnonzero(~ocupado[b:])
+                b = b + int(depois[0]) if depois.size else H
+        pag = marcada[a:b]
+        s = largura / W
+        pag = cv2.resize(pag, (largura, max(1, int(pag.shape[0] * s))), interpolation=cv2.INTER_AREA)
+        p = os.path.join(pasta, f"{prefixo}{k:03d}.jpg")
+        cv2.imwrite(p, pag, [cv2.IMWRITE_JPEG_QUALITY, qualidade])
+        caminhos.append(p)
+        a, k = b, k + 1
+    return caminhos
+
+
 def visao_geral(Q: np.ndarray, pasta: str, largura: int = 300, altura_folha: int = 7000) -> List[str]:
     """Tira inteira reduzida em colunas, pra IA entender a história e achar texto
     em inglês fora dos balões."""

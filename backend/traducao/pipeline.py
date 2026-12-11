@@ -22,6 +22,10 @@ import threading
 from . import asura, deteccao, diagramacao, ia, ocr, referencia
 
 REGISTRO = ".traducao_claude.json"
+# Imagem final: JPEG na qualidade máxima, sem subamostragem de cor (4:4:4), resolução original.
+QUALIDADE_JPG = int(os.environ.get("TRADUCAO_QUALIDADE_JPG", "100"))
+# Manda as páginas (com os balões numerados) pra IA ver o contexto da cena.
+COM_PAGINAS = os.environ.get("TRADUCAO_PAGINAS", "1") != "0"
 MARCA = "Tradução Claude (Asura EN)"
 _trava_registro = threading.Lock()
 
@@ -148,7 +152,7 @@ def _gravar_cbz(titulo: str, pasta: str, slug: str, n: float, Q, limites, falas:
     nome = nome_arquivo(pasta, n)
     destino = os.path.join(pasta, nome)
     url = f"{asura.BASE}/comics/{slug}/chapter/{_num(n)}"
-    prm = [cv2.IMWRITE_JPEG_QUALITY, 95]
+    prm = [cv2.IMWRITE_JPEG_QUALITY, QUALIDADE_JPG]
     if hasattr(cv2, "IMWRITE_JPEG_SAMPLING_FACTOR"):
         prm += [cv2.IMWRITE_JPEG_SAMPLING_FACTOR, cv2.IMWRITE_JPEG_SAMPLING_FACTOR_444]
     tmp_cbz = destino + ".part"
@@ -212,10 +216,12 @@ def preparar(slug: str, n: float, tmp: str) -> dict:
     num = _num(n)
     folhas = deteccao.folhas_de_leitura(Q, blocos, tmp, prefixo=f"c{num}_", ids=duvidas,
                                          altura_max=240) if duvidas else []
+    # páginas com os balões numerados: a IA vê a cena (quem fala, emoção, ação)
+    paginas = deteccao.paginas_contexto(Q, blocos, tmp, prefixo=f"c{num}_pag") if COM_PAGINAS else []
     caminho = os.path.join(tmp, f"tira_{num}.npy")
     np.save(caminho, Q)
     return {"n": n, "num": num, "tira": caminho, "limites": limites, "blocos": blocos, "falas": falas,
-            "base": ocr.tamanho_relativo(falas), "folhas": folhas}
+            "base": ocr.tamanho_relativo(falas), "folhas": folhas, "paginas": paginas}
 
 
 def finalizar(titulo: str, pasta: str, slug: str, prep: dict, itens: dict) -> dict:
@@ -289,7 +295,8 @@ def traduzir_capitulos(titulo: str, pasta: str, slug: str, nums: list, progresso
                 ao_terminar(r)
         return feitos
     max_falas = int(os.environ.get("TRADUCAO_LOTE_FALAS", "700"))
-    max_caps = int(os.environ.get("TRADUCAO_LOTE_CAPS", "5"))
+    # com as páginas junto o pedido fica pesado: menos capítulos por lote
+    max_caps = int(os.environ.get("TRADUCAO_LOTE_CAPS", "2" if COM_PAGINAS else "5"))
     preparo = int(os.environ.get("TRADUCAO_THREADS_PREPARO", "2"))
     feitos = []
     with tempfile.TemporaryDirectory(prefix="manhwa_trad_") as tmp, \
