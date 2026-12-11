@@ -342,7 +342,8 @@ async def _um_manhwa(session_maker, download_dir_de, m, info, agora, cota, pode_
         cota["total"] += 1
         feitos.append(r)
         ESTADO["traduzidos"].append({"id": mid, "title": titulo, "cap": r["cap"], "arquivo": r["arquivo"],
-                                     "falas": r["falas"]})
+                                     "falas": r["falas"], "nota_diagramacao": r.get("nota_diagramacao"),
+                                     "graves": r.get("graves")})
     if faltam:
         try:
             await asyncio.to_thread(pipeline.traduzir_capitulos, titulo, pasta, slug, faltam, passo,

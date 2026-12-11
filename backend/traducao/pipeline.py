@@ -20,7 +20,7 @@ from PIL import Image
 
 import threading
 
-from . import asura, creditos, deteccao, diagramacao, ia, ocr, referencia
+from . import asura, creditos, deteccao, diagramacao, ia, nota_diagramacao, ocr, referencia
 
 REGISTRO = ".traducao_claude.json"
 # Imagem final: JPEG 95 sem subamostragem de cor (4:4:4), resolução original — igual ao 100 a olho, metade do tamanho.
@@ -178,7 +178,7 @@ def _gravar_cbz(titulo: str, pasta: str, slug: str, n: float, Q, limites, falas:
         reg = ler_registro(pasta)
         reg["arquivos"][nome] = {"cap": n, "slug": slug, "tamanho": os.path.getsize(destino),
                                  "data": datetime.now(timezone.utc).isoformat(), "falas": falas,
-                                 **({k: info[k] for k in ("motor", "modelo", "metodo") if k in info} if info else {}),
+                                 **({k: info[k] for k in ("motor", "modelo", "metodo", "diagramacao") if k in info} if info else {}),
                                  "creditos": bool(info)}
         gravar_registro(pasta, reg)
     return nome
@@ -236,15 +236,23 @@ def preparar(slug: str, n: float, tmp: str) -> dict:
 
 def finalizar(titulo: str, pasta: str, slug: str, prep: dict, itens: dict, info: Optional[dict] = None) -> dict:
     Q = np.load(prep["tira"])
-    log = diagramacao.diagramar(Q, prep["blocos"], itens)
-    info = dict(info or {}, data=datetime.now(timezone.utc).isoformat())
+    metricas = {}
+    log = diagramacao.diagramar(Q, prep["blocos"], itens, metricas)
+    try:  # nota de diagramação (inglês sobrando, não coube, fora do balão, centro, tamanho)
+        nota = nota_diagramacao.avaliar(Q, prep["blocos"], itens, metricas)
+        nota["problemas"] = nota["problemas"][:15]
+    except Exception as exc:
+        nota = {"erro": str(exc)[:200]}
+    del metricas
+    info = dict(info or {}, data=datetime.now(timezone.utc).isoformat(), diagramacao=nota)
     nome = _gravar_cbz(titulo, pasta, slug, prep["n"], Q, prep["limites"], len(itens), info)
     del Q
     try:
         os.remove(prep["tira"])
     except OSError:
         pass
-    return {"cap": prep["n"], "arquivo": nome, "falas": len(itens), "log": log}
+    return {"cap": prep["n"], "arquivo": nome, "falas": len(itens), "log": log,
+            "nota_diagramacao": nota.get("nota"), "graves": nota.get("graves")}
 
 
 def exemplos_da_scan(pasta: str, slug: str, passo=None) -> list:

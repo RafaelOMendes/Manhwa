@@ -93,7 +93,17 @@ export default function TraducaoSection() {
                     {estado.bloqueio && <p className="text-amber-400">{estado.bloqueio}</p>}
                     {estado.traduzidos.length > 0 && (
                         <ul className="text-xs text-gray-400 max-h-60 overflow-y-auto space-y-0.5">
-                            {estado.traduzidos.map((t: any, i: number) => <li key={i}>✓ {t.title} — {t.arquivo} ({t.falas} falas)</li>)}
+                            {estado.traduzidos.map((t: any, i: number) => (
+                                <li key={i}>
+                                    ✓ {t.title} — {t.arquivo} ({t.falas} falas)
+                                    {t.nota_diagramacao != null && (
+                                        <span className={t.graves > 0 ? 'text-amber-400' : 'text-emerald-400'}
+                                            title="Nota de diagramação: inglês sobrando, fala que não coube, texto fora do balão, centro e tamanho da letra">
+                                            {' '}· diagramação {t.nota_diagramacao}{t.graves > 0 ? ` (${t.graves} grave${t.graves > 1 ? 's' : ''})` : ''}
+                                        </span>
+                                    )}
+                                </li>
+                            ))}
                         </ul>
                     )}
                     {estado.erros.length > 0 && (

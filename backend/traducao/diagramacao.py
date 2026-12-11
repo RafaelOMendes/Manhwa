@@ -7,7 +7,7 @@ enorme / fala gaguejada ou desesperada (Mangá Temple). Balão escuro (fundo
 preto) é detectado sozinho e recebe letra branca."""
 import os
 import re
-from typing import Dict, List, Tuple
+from typing import Optional, Dict, List, Tuple
 
 import cv2
 import numpy as np
@@ -261,15 +261,19 @@ def _centro_do_balao(Q: np.ndarray, rect, escuro: bool, margem: int = 320):
     cv2.drawContours(interior, cnts, -1, 1, -1)
     dist = cv2.distanceTransform(interior, cv2.DIST_L2, 5)
     fy, fx = np.nonzero(dist > dist.max() * 0.5)  # parte "funda": ignora rabicho e bordas
-    return wx0 + float(fx.mean()), wy0 + float(fy.mean())
+    iy, ix = np.nonzero(interior)
+    return (wx0 + float(fx.mean()), wy0 + float(fy.mean()),
+            float(ix.max() - ix.min() + 1), float(iy.max() - iy.min() + 1))
 
 
-def diagramar(Q: np.ndarray, blocos: List[list], itens: Dict[int, Tuple[str, str]]) -> List[str]:
+def diagramar(Q: np.ndarray, blocos: List[list], itens: Dict[int, Tuple[str, str]],
+              metricas: Optional[dict] = None) -> List[str]:
     """Altera `Q` no lugar. `itens`: {id do bloco: (texto pt, estilo)}; estilo "x"
     ou id ausente = não mexe. Devolve um log curto por fala."""
     H, W = Q.shape[:2]
     log = []
     itens = dict(itens)
+    metricas = {} if metricas is None else metricas  # por fala, pra nota de diagramação
     rects = {i: blocos[i][:4] for i, (t, st) in itens.items()
              if 0 <= i < len(blocos) and st != "x" and (t or "").strip()}
     trabalhos = []
@@ -293,6 +297,7 @@ def diagramar(Q: np.ndarray, blocos: List[list], itens: Dict[int, Tuple[str, str
         ov[0] = 0
         if ov.max() == 0:
             log.append(f"{i}: sem fundo")
+            metricas[i] = {"status": "nao_mexeu", "motivo": "sem fundo"}
             continue
         comp = (lab == ov.argmax()).astype(np.uint8)
         cnts, _ = cv2.findContours(comp, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
@@ -318,6 +323,7 @@ def diagramar(Q: np.ndarray, blocos: List[list], itens: Dict[int, Tuple[str, str
                 trabalhos.append(t)
             else:
                 log.append(f"{i}: contorno sem letras")
+                metricas[i] = {"status": "nao_mexeu", "motivo": "contorno sem letras"}
             continue
         hn, hl, hs, _ = cv2.connectedComponentsWithStats(holes.astype(np.uint8), 8)
         glifo = np.zeros(holes.shape, bool)
@@ -341,6 +347,7 @@ def diagramar(Q: np.ndarray, blocos: List[list], itens: Dict[int, Tuple[str, str
                 meus.append((gx, gy, gx + gw, gy + gh))
         if not meus:
             log.append(f"{i}: sem glifos")
+            metricas[i] = {"status": "nao_mexeu", "motivo": "sem glifos"}
             continue
         cor_bg = np.median(win[comp == 1], axis=0).astype(np.uint8)
         cor_letra = _cor_da_letra(win, glifo, escuro)
@@ -367,6 +374,12 @@ def diagramar(Q: np.ndarray, blocos: List[list], itens: Dict[int, Tuple[str, str
                               gb=(wx0 + gx0, wy0 + gy0, wx0 + gx1, wy0 + gy1), cap=cap, escuro=escuro,
                               italico=italico, cor=cor_letra, centro=centros.get(i),
                               original=original, apagado=em, cor_bg=tuple(int(v) for v in cor_bg)))
+    # foto de cada área depois de apagar e antes de escrever: o que ainda tiver letra ali é resto
+    # que não foi apagado (a nota de diagramação lê isso com OCR)
+    for i, (x0, y0, x1, y1) in rects.items():
+        mx = max(60, 5 * (y1 - y0 + 1))  # o OCR às vezes só pega um pedaço da frase: olha os lados
+        metricas.setdefault(i, {})["_apagado"] = Q[max(0, y0 - 15):min(H, y1 + 16),
+                                                   max(0, x0 - mx):min(W, x1 + mx + 1)].copy()
     # mesma frase quebrada em vários blocos pelo OCR: junta numa fala só (senão uma esconde a outra)
     juntos = []
     for t in sorted(trabalhos, key=lambda t: t["i"]):
@@ -377,6 +390,7 @@ def diagramar(Q: np.ndarray, blocos: List[list], itens: Dict[int, Tuple[str, str
                 j["gb"] = (min(a[0], b[0]), min(a[1], b[1]), max(a[2], b[2]), max(a[3], b[3]))
                 itens[j["i"]] = (f'{itens[j["i"]][0]} {itens[t["i"]][0]}', itens[j["i"]][1])
                 log.append(f'{t["i"]}: junto com {j["i"]}')
+                metricas[t["i"]] = {**metricas.get(t["i"], {}), "status": "junto", "com": j["i"]}
                 continue
         juntos.append(t)
     trabalhos = juntos
@@ -453,6 +467,7 @@ def diagramar(Q: np.ndarray, blocos: List[list], itens: Dict[int, Tuple[str, str
                     break
         if not res:
             log.append(f"{i}: NÃO COUBE")
+            metricas[i] = {**metricas.get(i, {}), "status": "nao_coube"}
             continue
         fonte, linhas = res
         cor = np.array(t["cor"], np.float32)
@@ -477,4 +492,18 @@ def diagramar(Q: np.ndarray, blocos: List[list], itens: Dict[int, Tuple[str, str
         a = (alfa.astype(np.float32) / 255)[:, :, None]
         win[:] = (win * (1 - a) + cor * a).astype(np.uint8)
         log.append(f"{i}: {fonte.size}px {len(linhas)} linhas{' itálico' if inc else ''}")
+        txt = alfa > 128
+        m = {"status": "ok", "modo": "contorno" if t.get("contorno") else "balao",
+             "tamanho": round(fonte.size * CAP[fp] / max(1, t["cap"]), 2), "fora": 0.0, "desvio": None}
+        if txt.any():
+            ys_, xs_ = np.nonzero(txt)
+            m["caixa"] = [int(wx0 + xs_.min()), int(wy0 + ys_.min()), int(wx0 + xs_.max()), int(wy0 + ys_.max())]
+            if not t.get("contorno"):
+                m["fora"] = round(float((txt & (t["interior"] == 0)).sum()) / txt.sum(), 3)
+            if t["centro"] and sozinho:
+                ys_, xs_ = np.nonzero(txt)
+                bx, by, bw, bh = t["centro"][0] - wx0, t["centro"][1] - wy0, t["centro"][2], t["centro"][3]
+                m["desvio"] = round(max(abs((xs_.min() + xs_.max()) / 2 - bx) / bw,
+                                        abs((ys_.min() + ys_.max()) / 2 - by) / bh), 3)
+        metricas[i] = {**metricas.get(i, {}), **m}
     return log
