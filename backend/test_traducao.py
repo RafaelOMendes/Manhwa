@@ -134,8 +134,6 @@ minuto = {"details": [{"violations": [{"quotaId": "GenerateRequestsPerMinutePerP
 check(gemini_api._limite_do_dia(dia) and not gemini_api._limite_do_dia(minuto), "separa limite do dia x do minuto")
 check(gemini_api._espera_pedida(minuto) == 17.0, "respeita o retryDelay da API")
 _chave = os.environ.pop("GEMINI_API_KEY", None)
-_chave_m = os.environ.pop("MISTRAL_API_KEY", None)
-_chave_o = os.environ.pop("OPENAI_API_KEY", None)
 _chave_w = os.environ.pop("GEMINI_1PSID", None)
 _cab_w = os.environ.pop("GEMINI_WEB_COOKIE_HEADER", None)
 from traducao import ia as _ia
@@ -143,8 +141,7 @@ check(_ia.motor() == "claude", "sem chave do Gemini traduz com o Claude")
 os.environ["GEMINI_API_KEY"] = "x"
 check(_ia.motor() == "api", "com chave do Gemini traduz pela API")
 os.environ.pop("GEMINI_API_KEY")
-for _k, _v in (("GEMINI_API_KEY", _chave), ("MISTRAL_API_KEY", _chave_m), ("OPENAI_API_KEY", _chave_o),
-               ("GEMINI_1PSID", _chave_w), ("GEMINI_WEB_COOKIE_HEADER", _cab_w)):
+for _k, _v in (("GEMINI_API_KEY", _chave), ("GEMINI_1PSID", _chave_w), ("GEMINI_WEB_COOKIE_HEADER", _cab_w)):
     if _v:
         os.environ[_k] = _v
 
@@ -170,47 +167,45 @@ if _1psid:
 else:
     os.environ.pop("GEMINI_1PSID", None)
 
-print("reserva GPT: Gemini 3x, depois GPT")
-from traducao import gpt_api, mistral_api
-check(mistral_api.escolher_modelo([{"id": "mistral-large-latest", "capabilities": {"vision": False}},
-                                   {"id": "mistral-medium-latest", "capabilities": {"vision": True, "completion_chat": True}},
-                                   {"id": "mistral-small-latest", "capabilities": {"vision": True}}])
-      == "mistral-medium-latest", "Mistral: o mais forte que lê imagem")
-_mis_conf = mistral_api.configurado
-mistral_api.configurado = lambda: False
-check(gpt_api.escolher_modelo(["gpt-4o", "gpt-5", "gpt-5.2", "gpt-5.2-mini", "gpt-5-nano", "o3"]) == "gpt-5.2",
-      "GPT: escolhe o principal mais novo")
+print("reserva: Gemini web → Gemini API 3x → fila para e retoma")
 check(gemini_api.escolher_modelos(["models/gemini-3.8-flash", "models/gemini-3.7-flash", "models/gemini-3.8-flash-lite",
                                     "models/gemini-flash-latest", "models/gemini-omni-1.2-flash"])
       == ["gemini-3.8-flash", "gemini-3.7-flash", "gemini-flash-latest"], "ordem dos modelos Flash")
-_orig = (gemini_api.gerar, gpt_api.gerar, gemini_api.configurado, gpt_api.configurado, _ia.ESPERA_GEMINI,
-         gemini_api.modelos, gemini_web.configurado, gemini_web.gerar)
+_orig = (gemini_api.gerar, gemini_api.configurado, _ia.ESPERA_GEMINI, gemini_api.modelos,
+         gemini_web.configurado, gemini_web.gerar)
 gemini_web.configurado = lambda: False
 gemini_api.modelos = lambda: ["m1", "m2"]
-chamadas = []
-def _gem_falha(prompt, imagens=None, json_saida=True, modelo_usado=None):
-    chamadas.append("gemini"); raise RuntimeError("Gemini: limite por minuto")
-def _gpt_ok(prompt, imagens=None, json_saida=True):
-    chamadas.append("gpt"); return '{"ok": 1}'
-gemini_api.gerar, gpt_api.gerar = _gem_falha, _gpt_ok
-gemini_api.configurado = gpt_api.configurado = lambda: True
+gemini_api.configurado = lambda: True
 _ia.ESPERA_GEMINI = 0
+chamadas = []
 try:
-    check(_ia._gerar_json("x") == {"ok": 1} and chamadas == ["gemini"] * 3 + ["gpt"],
-          f"tenta o Gemini 3x e passa pro GPT ({chamadas})")
+    def _gem_falha(prompt, imagens=None, json_saida=True, modelo_usado=None):
+        chamadas.append("gemini"); raise RuntimeError("Gemini: limite por minuto")
+    gemini_api.gerar = _gem_falha
+    try:
+        _ia._gerar_json("x"); check(False, "Gemini falhando devia parar")
+    except ia_situacao.IaIndisponivel as e:
+        check(chamadas == ["gemini"] * 3 and "limite" in str(e).lower(),
+              f"tenta o Gemini 3x e a fila para no limite ({chamadas})")
     chamadas.clear()
     def _web_falha(prompt, imagens=None, json_saida=True, modelo_usado=None):
         chamadas.append("web"); raise RuntimeError("web fora do ar")
+    def _gem_ok(prompt, imagens=None, json_saida=True, modelo_usado=None):
+        chamadas.append("gemini"); return '{"ok": 1}'
     gemini_web.configurado, gemini_web.gerar = (lambda: True), _web_falha
-    check(_ia._gerar_json("x") == {"ok": 1} and chamadas == ["web"] + ["gemini"] * 3 + ["gpt"],
-          f"web falha: cai pra chave de API e depois pro GPT ({chamadas})")
+    gemini_api.gerar = _gem_ok
+    check(_ia._gerar_json("x") == {"ok": 1} and chamadas == ["web", "gemini"],
+          f"web falha: cai pra chave de API ({chamadas})")
     gemini_web.configurado = lambda: False
     chamadas.clear()
     def _gem_dia(prompt, imagens=None, json_saida=True, modelo_usado=None):
         chamadas.append(modelo_usado); raise gemini_api.LimiteDoDia(gemini_api.MSG_LIMITE)
     gemini_api.gerar = _gem_dia
-    _ia._gerar_json("x")
-    check(chamadas == ["m1", "m2", "gpt"], f"cota do dia: tenta o outro modelo e vai pro GPT ({chamadas})")
+    try:
+        _ia._gerar_json("x"); check(False, "cota do dia devia parar")
+    except ia_situacao.IaIndisponivel as e:
+        check(chamadas == ["m1", "m2"] and "limite" in str(e).lower(),
+              f"cota do dia: tenta o outro modelo e a fila para ({chamadas})")
     chamadas.clear()
     def _gem_503(prompt, imagens=None, json_saida=True, modelo_usado=None):
         chamadas.append(modelo_usado)
@@ -219,35 +214,9 @@ try:
         return '{"ok": 2}'
     gemini_api.gerar = _gem_503
     check(_ia._gerar_json("x") == {"ok": 2} and chamadas == ["m1", "m2"], "sobrecarregado: troca de modelo")
-    gpt_api.configurado = lambda: False
-    gemini_api.gerar = _gem_dia
-    try:
-        _ia._gerar_json("x"); check(False, "sem GPT devia parar")
-    except ia_situacao.IaIndisponivel as e:
-        check("limite" in str(e).lower(), "sem GPT: para no limite (e a fila retoma sozinha)")
-    chamadas.clear()
-    _mis_ger, _mis_mod = mistral_api.gerar, mistral_api.modelo
-    def _mis_ok(prompt, imagens=None, json_saida=True):
-        chamadas.append("mistral"); return '{"ok": 3}'
-    mistral_api.gerar, mistral_api.modelo, mistral_api.configurado = _mis_ok, (lambda: "mistral-x"), (lambda: True)
-    gpt_api.configurado = lambda: True
-    check(_ia._gerar_json("x") == {"ok": 3} and chamadas == ["m1", "m2", "mistral"]
-          and _ia.ultimo_uso()["motor"] == "Mistral AI", f"cota do dia do Gemini: vai pra Mistral antes do GPT ({chamadas})")
-    chamadas.clear()
-    def _mis_lim(prompt, imagens=None, json_saida=True):
-        chamadas.append("mistral"); raise ia_situacao.IaIndisponivel(mistral_api.MSG_LIMITE)
-    mistral_api.gerar = _mis_lim
-    check(_ia._gerar_json("x") == {"ok": 1} and chamadas[-2:] == ["mistral", "gpt"], "Mistral no limite: vai pro GPT")
-    gpt_api.configurado = lambda: False
-    try:
-        _ia._gerar_json("x"); check(False, "sem reserva devia parar")
-    except ia_situacao.IaIndisponivel as e:
-        check("limite" in str(e).lower(), "Gemini e Mistral no limite: fila para e retoma")
-    mistral_api.gerar, mistral_api.modelo = _mis_ger, _mis_mod
 finally:
-    mistral_api.configurado = _mis_conf
-    (gemini_api.gerar, gpt_api.gerar, gemini_api.configurado, gpt_api.configurado, _ia.ESPERA_GEMINI,
-     gemini_api.modelos, gemini_web.configurado, gemini_web.gerar) = _orig
+    (gemini_api.gerar, gemini_api.configurado, _ia.ESPERA_GEMINI, gemini_api.modelos,
+     gemini_web.configurado, gemini_web.gerar) = _orig
 
 print("páginas com os balões numerados")
 _tmpp = tempfile.mkdtemp()

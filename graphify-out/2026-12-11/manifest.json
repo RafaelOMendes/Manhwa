@@ -1091,6 +1091,18 @@
     "ast_hash": "a1ba4e77642ed41f38b67d9f634b3a76",
     "semantic_hash": ""
   },
+  "avaliacao/extrair_pares.py": {
+    "mtime": 1797013287.6253383,
+    "seen": 1797013404.9475622,
+    "ast_hash": "1b4ea4eb0bf50afa3e2e265ca93ace12",
+    "semantic_hash": ""
+  },
+  "avaliacao/medir.py": {
+    "mtime": 1797013287.6264317,
+    "seen": 1797013404.9475622,
+    "ast_hash": "2871783feffc82928202986afc82a92e",
+    "semantic_hash": ""
+  },
   "frontend/package-lock.json": {
     "mtime": 1792716328.9275959,
     "seen": 1793296517.7324376,

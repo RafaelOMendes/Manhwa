@@ -7,9 +7,8 @@ Configuração (backend/.env):
     GEMINI_MODEL=...          # opcional; sem ela escolhe o melhor "flash" estável da conta
 
 Limites do plano grátis (por projeto): pedidos/tokens por minuto e pedidos por dia.
-Cada chamada é UMA tentativa; `ia._gerar_json` tenta 3x (uma por minuto) e depois
-passa pro GPT (`gpt_api`), se configurado. Sem reserva, a fila para e retoma sozinha
-(ver `job.agendar_retomada`)."""
+Cada chamada é UMA tentativa; `ia._gerar_json` tenta 3x (uma por minuto) e, se não der,
+a fila para e retoma sozinha (ver `job.agendar_retomada`)."""
 import base64
 import json
 import os
