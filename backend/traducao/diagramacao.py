@@ -57,7 +57,7 @@ def inclinacao(mask: np.ndarray) -> float:
     return melhor[1]
 
 
-def _layout(texto, fp, size, permitido, cx, cy, ls=1.24, proporcao=None, inc=0.0):
+def _layout(texto, fp, size, permitido, cx, cy, ls=1.24, proporcao=None, inc=0.0, alvo=None):
     fonte = ImageFont.truetype(fp, size)
     palavras = texto.split()
     if not palavras:
@@ -85,13 +85,32 @@ def _layout(texto, fp, size, permitido, cx, cy, ls=1.24, proporcao=None, inc=0.0
             y += lh
         if ok:
             larg = max(fonte.getlength(ln) for ln, _, _ in caixas)
-            if proporcao:  # mesma forma do texto original (largura/altura)
+            if alvo:  # o mais parecido com a scan BR (quanto do balão ocupa, tamanho, nº de linhas)
+                sc = alvo(larg, size, len(caixas))
+            elif proporcao:  # mesma forma do texto original (largura/altura)
                 sc = abs(np.log(larg / bh) - np.log(proporcao))
             else:
                 sc = abs(bh - maxw * 0.8)
             if melhor is None or sc < melhor[0]:
                 melhor = (sc, caixas)
+    if melhor and alvo:
+        return fonte, melhor[1], melhor[0]
     return (fonte, melhor[1]) if melhor else None
+
+
+def _distancia_br(perfil: dict, bw: float, cap_fonte: float):
+    """Quão longe um layout fica do padrão da scan BR (0 = igual à mediana; 1 ≈ um intervalo p25–p75)."""
+    def d(chave, v):
+        q = perfil.get(chave) or {}
+        if not q.get("mediana"):
+            return 0.0
+        iqr = max(q["p75"] - q["p25"], 1e-3)
+        return abs(v - q["mediana"]) / iqr
+
+    def alvo(larg, size, linhas):
+        return (1.0 * d("preench_l", larg / bw) + 1.6 * d("letra_rel", size * cap_fonte / bw)
+                + 0.3 * d("linhas", linhas))
+    return alvo
 
 
 FINO = 9  # "fundo" mais fino que isso (px de raio) é contorno de letra, não balão
@@ -542,7 +561,23 @@ def diagramar(Q: np.ndarray, blocos: List[list], itens: Dict[int, Tuple[str, str
         inc = -ITALICO if t["italico"] else 0.0
         prop = (gx1 - gx0 + 1) / max(1, gy1 - gy0 + 1)
         res = None
-        for size in range(maxs, 13, -1):
+        if perfil and t["centro"] and sozinho and not t.get("contorno") and st == "n":
+            # procura, entre todos os tamanhos e quebras de linha que cabem, o layout mais parecido
+            # com o da scan BR — não só o primeiro que cabe
+            bw = t["centro"][2]
+            alvo = _distancia_br(perfil, bw, CAP[fp])
+            lr = perfil.get("letra_rel") or {}
+            topo = int(min(lim_[1] * 1.3, max(maxs, (lr.get("p75") or 0) * 1.3 * bw / CAP[fp])))
+            melhor = None
+            for size in range(topo, 13, -1):
+                r = _layout(texto, fp, size, permitido, cx, cy, inc=inc, alvo=alvo)
+                if r and (melhor is None or r[2] < melhor[2]):
+                    melhor = r
+                if melhor and size * CAP[fp] < (lr.get("p25") or 0) * 0.6 * bw:
+                    break  # bem menor que a letra da scan: não vai melhorar
+            if melhor:
+                res = melhor[:2]
+        for size in ([] if res else range(maxs, 13, -1)):
             res = _layout(texto, fp, size, permitido, cx, cy, proporcao=prop, inc=inc)
             if res:
                 break

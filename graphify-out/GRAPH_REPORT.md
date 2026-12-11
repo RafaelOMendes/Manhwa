@@ -1,17 +1,17 @@
 # Graph Report - Manhwa  (2026-12-11)
 
 ## Corpus Check
-- 158 files · ~182,223 words
+- 158 files · ~182,471 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 22 file(s) not represented in the graph (top: (none) 5, .bat 5, .ttf 4)
 
 ## Summary
-- 1950 nodes · 4395 edges · 118 communities (78 shown, 40 thin omitted)
-- Extraction: 96% EXTRACTED · 4% INFERRED · 0% AMBIGUOUS · INFERRED: 162 edges (avg confidence: 0.9)
+- 1954 nodes · 4402 edges · 120 communities (75 shown, 45 thin omitted)
+- Extraction: 96% EXTRACTED · 4% INFERRED · 0% AMBIGUOUS · INFERRED: 163 edges (avg confidence: 0.9)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `2355664e`
+- Built from commit: `a0b36cf4`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -54,21 +54,21 @@
 - ref_react
 - gemini_api.py
 - backend/README.md
-- TrelloClient
+- image-size.ts
 - database.py
 - git_ops.py
-- logging_setup.py
+- usage_guard.py
 - claude_runner.py
 - 3. Mobile (Expo / React Native)
 - compilerOptions
 - Arquitetura do app (mobile)
 - re
-- telegram_scraper.py
+- .topic_health
 - downloads.tsx
-- downloadChapter
 - dependencies
 - extract_five_hour_window
-- test_usage_guard.py
+- proc_utils.py
+- test_traducao.py
 - job.py
 - os
 - review_all_manhwas
@@ -98,33 +98,35 @@
 - expo-network@~8.0.8
 - cv2
 - README.md
-- init_db.py
+- parse_threshold
 - expo-splash-screen@~31.0.13
 - perfil_br.py
 - IaIndisponivel
 - Manhwa Tracker — Mobile
-- expo-glass-effect@~0.1.10
+- FakeScraper
 - FakeClient
-- eslint.config.js
+- BareScraper
 - expo-status-bar
 - expo-navigation-bar
-- downloads.tsx
-- expo-system-ui@~6.0.9
-- expo-device@~8.0.10
+- FakeFilenameAttr
+- expo-build-properties@~1.0.10
+- expo-file-system
 - nativewind@^2.0.11
 - Painel de controle
-- react-native-safe-area-context
+- expo-font@~14.0.11
 - expo-symbols@~1.0.8
 - expo-updates@~29.0.17
 - react-native-screens@~4.16.0
 - react@19.1.0
 - react-dom@19.1.0
 - @react-native-async-storage/async-storage
+- @notifee/react-native
 - react-native-svg@15.12.1
-- @react-navigation/native@^7.1.8
+- react-native-web@~0.21.0
 - react-native-worklets@0.5.1
 - @react-navigation/bottom-tabs@^7.4.0
 - @react-navigation/elements@^2.9.10
+- tailwindcss@^3.3.2
 
 ## God Nodes (most connected - your core abstractions)
 1. `Manhwa` - 72 edges
@@ -158,19 +160,19 @@
 - **EAS OTA delivery flow (versioning, native build, changelog)** — mobile_agents_versioning_ota, mobile_agents_native_build, mobile_agents_eas_update_delivery, mobile_changelog [INFERRED 0.85]
 - **Mobile offline reading pipeline (download, cache, reader, sync-queue)** — mobile_agents_download, mobile_agents_cache, mobile_agents_reader, mobile_agents_sync_queue [INFERRED 0.85]
 
-## Communities (118 total, 40 thin omitted)
+## Communities (120 total, 45 thin omitted)
 
 ### Community 0 - "re"
 Cohesion: 0.07
-Nodes (25): _ids_mortos(), import_from_telegram(), _ler_banco_para_simulacao(), _ler_existentes(), _ler_mortos(), _marcar_como_existente(), _motivo_existente(), _motivo_morto() (+17 more)
+Nodes (24): _buscar_titulos_existentes(), _ids_mortos(), import_from_telegram(), _ler_banco_para_simulacao(), _ler_existentes(), _ler_mortos(), _marcar_como_existente(), _motivo_existente() (+16 more)
 
 ### Community 1 - "saude.py"
-Cohesion: 0.08
-Nodes (32): criar_fontes(), detectar_tipo(), escolher_fonte(), TelegramFonte, ManhwaSaude, aplicar_veredito(), classificar(), esperar() (+24 more)
+Cohesion: 0.07
+Nodes (34): criar_fontes(), detectar_tipo(), escolher_fonte(), TelegramFonte, ManhwaUpdate, update_manhwa(), ManhwaSaude, aplicar_veredito() (+26 more)
 
 ### Community 2 - "background-download.ts"
 Cohesion: 0.10
-Nodes (35): aggregate(), AndroidForegroundServiceType, AndroidImportance, clearNotifTimer(), currentQueue, drainQueue(), ensureChannel(), EventType (+27 more)
+Nodes (33): aggregate(), AndroidForegroundServiceType, AndroidImportance, clearNotifTimer(), currentQueue, drainQueue(), ensureChannel(), EventType (+25 more)
 
 ### Community 3 - "Expo App Config (app.json)"
 Cohesion: 0.05
@@ -185,8 +187,8 @@ Cohesion: 0.09
 Nodes (23): 1.1.10, 1.1.11, 1.1.12, 1.2.0, 1.2.1, 1.2.2, 1.2.3, 1.2.4 (+15 more)
 
 ### Community 6 - "cache.ts"
-Cohesion: 0.11
-Nodes (46): addReads(), applyReadReconcile(), CachedEntry, CacheIndex, CbzFileSnapshot, chapterDir(), chapterNumberFor(), cleanupCorrupted() (+38 more)
+Cohesion: 0.07
+Nodes (46): applyReadReconcile(), CachedEntry, CacheIndex, CbzFileSnapshot, chapterDir(), chapterNumberFor(), clearLocalScrollFor(), deleteMeasured() (+38 more)
 
 ### Community 7 - "Frontend Dependencies"
 Cohesion: 0.07
@@ -197,8 +199,8 @@ Cohesion: 0.11
 Nodes (18): compilerOptions, allowJs, esModuleInterop, incremental, isolatedModules, jsx, lib, module (+10 more)
 
 ### Community 9 - "index.tsx"
-Cohesion: 0.14
-Nodes (19): lucide-react-native@^1.16.0, Checkbox, FilterId, FILTERS, Home(), styles, AddManhwaModal(), AddManhwaModalProps (+11 more)
+Cohesion: 0.12
+Nodes (24): RowInfo, Checkbox, FilterId, FILTERS, Home(), styles, AddManhwaModal(), AddManhwaModalProps (+16 more)
 
 ### Community 10 - "painel/package.json"
 Cohesion: 0.07
@@ -213,8 +215,8 @@ Cohesion: 0.12
 Nodes (17): Manhwa, check(), criar_pasta(), rodar(), sincronizar(), status_de(), cenarios(), check() (+9 more)
 
 ### Community 13 - "src/components/CbzReader.tsx"
-Cohesion: 0.05
-Nodes (59): cancelScrollToken(), CbzReader(), CbzReaderProps, ChapterFile, extractChapterNumber(), jsHeapSuffix(), measureLocalRatios(), newScrollToken() (+51 more)
+Cohesion: 0.09
+Nodes (34): cancelScrollToken(), CbzReader(), CbzReaderProps, ChapterFile, extractChapterNumber(), jsHeapSuffix(), measureLocalRatios(), newScrollToken() (+26 more)
 
 ### Community 14 - "test_telegram_import.py"
 Cohesion: 0.15
@@ -225,27 +227,23 @@ Cohesion: 0.11
 Nodes (32): Home(), CbzReader(), CbzReaderProps, ChapterFile, extractChapterNumber(), ANDAMENTO_BADGE, CbzFile, ManhwaCard() (+24 more)
 
 ### Community 16 - "_layout.tsx"
-Cohesion: 0.31
-Nodes (8): expo-router@~6.0.23, RootLayout(), setupDownloadNotificationPress(), enforceImageDiskCacheLimit(), runStartupStorageCleanup(), toMB(), sweepStaleProbeSessions(), expo-router
+Cohesion: 0.19
+Nodes (16): RootLayout(), ReaderHost(), setupDownloadNotificationPress(), trimAllCached(), closeReader(), emit(), getState(), listeners (+8 more)
 
 ### Community 17 - "Mobile TS Config"
 Cohesion: 0.25
 Nodes (7): compilerOptions, paths, strict, extends, include, @/assets/*, expo/tsconfig.base
 
 ### Community 18 - "watcher.py"
-Cohesion: 0.11
-Nodes (14): network_reason(), redact(), send_telegram_message(), TrelloNetworkError, card_url(), _describe_network_error(), _extract_objective(), handle_doing() (+6 more)
-
-### Community 19 - "unhandled_exception_handler"
-Cohesion: 0.20
-Nodes (3): is_transient_db_error(), unhandled_exception_handler(), verify_token()
+Cohesion: 0.10
+Nodes (13): redact(), resolve_list_ids(), TrelloClient, TrelloNetworkError, _describe_network_error(), _extract_objective(), handle_doing(), handle_done() (+5 more)
 
 ### Community 20 - "reset-project.js"
 Cohesion: 0.17
 Nodes (7): exampleDirPath, fs, oldDirs, path, readline, rl, root
 
 ### Community 21 - "TelegramManhwaScraper"
-Cohesion: 0.10
+Cohesion: 0.21
 Nodes (5): carregar_amostra(), LegacyScraper, main(), medir(), TelegramManhwaScraper
 
 ### Community 22 - "models.py"
@@ -265,16 +263,16 @@ Cohesion: 0.10
 Nodes (20): dimensoes_imagem(), dimensoes_paginas(), _jpeg(), listar_paginas(), _medir(), _valido(), bmp(), check() (+12 more)
 
 ### Community 31 - "AsyncSession"
-Cohesion: 0.09
-Nodes (15): _cbz_path(), download_cbz_file(), get_cbz_page(), get_manhwa(), listar_ignorados(), ping(), root(), saude_listar() (+7 more)
+Cohesion: 0.11
+Nodes (11): _cbz_path(), download_cbz_file(), get_cbz_page(), listar_ignorados(), ping(), root(), saude_listar(), saude_status() (+3 more)
 
 ### Community 34 - "os"
-Cohesion: 0.24
+Cohesion: 0.23
 Nodes (9): _fonte(), info_por_data(), _jpg(), marca(), marcar_cbz(), marcar_existentes(), nome_modelo(), pagina() (+1 more)
 
 ### Community 36 - "state.py"
-Cohesion: 0.33
-Nodes (8): _default_state(), get_card(), load(), _read_json(), save(), save_usage(), set_card(), _write_json()
+Cohesion: 0.29
+Nodes (9): _default_state(), get_card(), load(), load_usage(), _read_json(), save(), save_usage(), set_card() (+1 more)
 
 ### Community 37 - "src/lib/search.ts"
 Cohesion: 0.13
@@ -292,25 +290,25 @@ Nodes (18): _gem_503(), _gem_dia(), chave(), _checar_chave(), configurado(), esc
 Cohesion: 0.36
 Nodes (7): Detalhes técnicos, Endpoints, Estrutura do Projeto, Instalação Rápida, Manhwa Tracker — Backend, Telegram, Troubleshooting
 
-### Community 42 - "TrelloClient"
-Cohesion: 0.13
-Nodes (3): _build_session(), resolve_list_ids(), TrelloClient
+### Community 42 - "image-size.ts"
+Cohesion: 0.21
+Nodes (15): activeProbeSessions, ascii(), B64_LOOKUP, base64ToBytes(), i32le(), ImageSize, jpegSize(), parseImageSize() (+7 more)
 
 ### Community 43 - "database.py"
-Cohesion: 0.11
-Nodes (8): _connect_with_retry(), _safe_close(), run(), snapshot(), check(), FakeDialect, main(), tenta()
+Cohesion: 0.07
+Nodes (14): _connect_with_retry(), create_tables(), drop_tables(), run(), snapshot(), check_database_connection(), initialize_database(), main() (+6 more)
 
 ### Community 44 - "git_ops.py"
 Cohesion: 0.16
-Nodes (19): automation_version(), branch_exists(), branch_name_for_card(), changed_areas(), changed_areas_since(), commit_all_if_dirty(), current_branch(), current_commit() (+11 more)
+Nodes (20): automation_version(), branch_exists(), branch_name_for_card(), changed_areas(), changed_areas_since(), commit_all_if_dirty(), current_branch(), current_commit() (+12 more)
 
-### Community 45 - "logging_setup.py"
-Cohesion: 0.12
-Nodes (7): build_prompt(), _choose_model_and_effort(), _parse_choice(), PromptDraft, get_logger(), RedactingFormatter, setup_logging()
+### Community 45 - "usage_guard.py"
+Cohesion: 0.09
+Nodes (9): get_logger(), network_reason(), RedactingFormatter, setup_logging(), send_telegram_message(), _build_session(), _clear_pause(), describe_config() (+1 more)
 
 ### Community 46 - "claude_runner.py"
 Cohesion: 0.09
-Nodes (17): _as_text(), ClaudeRunResult, _log(), _looks_like_usage_limit(), _parse_stream_json(), _parse_usage_limit_reset(), run_claude_code(), _run_once() (+9 more)
+Nodes (18): build_prompt(), _choose_model_and_effort(), _parse_choice(), PromptDraft, _as_text(), ClaudeRunResult, _log(), _looks_like_usage_limit() (+10 more)
 
 ### Community 47 - "3. Mobile (Expo / React Native)"
 Cohesion: 0.18
@@ -326,39 +324,43 @@ Nodes (10): Arquitetura do app (mobile), Cache local / leitura (`src/lib/cache.t
 
 ### Community 50 - "re"
 Cohesion: 0.10
-Nodes (15): baixar_imagem(), buscar(), capitulos(), _get(), paginas(), avaliar(), _ingles(), disponivel() (+7 more)
+Nodes (14): baixar_imagem(), buscar(), capitulos(), _get(), paginas(), avaliar(), _ingles(), disponivel() (+6 more)
 
 ### Community 52 - "downloads.tsx"
-Cohesion: 0.16
-Nodes (23): buildRow(), Downloads(), formatBytes(), isNotStarted(), poolMap(), resolveCoverUri(), RowInfo, Unit (+15 more)
-
-### Community 53 - "downloadChapter"
-Cohesion: 0.23
-Nodes (6): createLimiter(), Limiter, retryUnlessTimeout(), runPages(), TimeoutError, withTimeout()
+Cohesion: 0.12
+Nodes (37): buildRow(), Downloads(), formatBytes(), isNotStarted(), poolMap(), resolveCoverUri(), Unit, ManhwaCard() (+29 more)
 
 ### Community 54 - "dependencies"
-Cohesion: 0.12
-Nodes (17): dependencies, expo-build-properties@~1.0.10, expo-file-system@~19.0.22, expo-font@~14.0.11, expo-image@~3.0.11, jszip@^3.10.1, @notifee/react-native@^9.1.8, react-native@0.81.5 (+9 more)
+Cohesion: 0.11
+Nodes (18): dependencies, expo@~54.0.0, expo-glass-effect@~0.1.10, expo-image@~3.0.11, expo-linking@~8.0.12, expo-router@~6.0.23, expo-web-browser@~15.0.11, jszip@^3.10.1 (+10 more)
 
-### Community 56 - "test_usage_guard.py"
-Cohesion: 0.15
-Nodes (10): load_usage(), GuardFlowTestCase, PauseResumeTests, apply_call(), _clear_pause(), describe_config(), _fmt_pct(), _fmt_time() (+2 more)
+### Community 55 - "extract_five_hour_window"
+Cohesion: 0.24
+Nodes (3): ExtractFiveHourWindowTests, apply_call(), extract_five_hour_window()
+
+### Community 56 - "proc_utils.py"
+Cohesion: 0.40
+Nodes (3): _manual_path_search(), resolve_command(), 8. Troubleshooting rápido
+
+### Community 57 - "test_traducao.py"
+Cohesion: 0.18
+Nodes (3): check(), recusado(), rodar()
 
 ### Community 58 - "job.py"
-Cohesion: 0.10
-Nodes (26): check(), _retomada(), escolher_motor(), agendar_retomada(), elegivel(), _esperar_e_retomar(), estado_vazio(), _executar() (+18 more)
+Cohesion: 0.09
+Nodes (27): check(), _retomada(), escolher_motor(), agendar_retomada(), elegivel(), _esperar_e_retomar(), estado_vazio(), _executar() (+19 more)
 
 ### Community 59 - "os"
-Cohesion: 0.14
-Nodes (20): capitulos_locais(), _comicinfo(), _contexto(), exemplos_da_scan(), finalizar(), _gravar_cbz(), gravar_registro(), _itens() (+12 more)
+Cohesion: 0.11
+Nodes (21): log_error(), capitulos_locais(), _comicinfo(), _contexto(), exemplos_da_scan(), finalizar(), _gravar_cbz(), gravar_registro() (+13 more)
 
 ### Community 60 - "review_all_manhwas"
-Cohesion: 0.16
-Nodes (8): get_db(), is_connection_closed_error(), safe_rollback(), _buscar_titulos_existentes(), _persist_sync_updates(), review_all_manhwas(), read_stats_with_retry(), review_one_manhwa()
+Cohesion: 0.13
+Nodes (9): get_db(), is_connection_closed_error(), is_transient_db_error(), _safe_close(), safe_rollback(), _persist_sync_updates(), review_all_manhwas(), read_stats_with_retry() (+1 more)
 
 ### Community 61 - "main.py"
 Cohesion: 0.05
-Nodes (36): log_error(), create_manhwa(), _curar_pasta_download(), download_all_manhwas(), download_one_manhwa(), _env_int(), _extract_chapter_number(), get_telegram_scraper() (+28 more)
+Nodes (36): create_manhwa(), _curar_pasta_download(), download_all_manhwas(), download_one_manhwa(), _env_int(), _extract_chapter_number(), get_telegram_scraper(), _iniciar_traducao_pos_sync() (+28 more)
 
 ### Community 62 - "frontend/app/layout.tsx"
 Cohesion: 0.20
@@ -369,7 +371,7 @@ Cohesion: 0.18
 Nodes (6): BottomTabInset, Colors, Fonts, MaxContentWidth, Spacing, ThemeColor
 
 ### Community 64 - "json"
-Cohesion: 0.25
+Cohesion: 0.26
 Nodes (6): _cli(), cli_disponivel(), esta_logado(), interpretar_saida(), montar_prompt(), verificar()
 
 ### Community 65 - "Backend Python requirements"
@@ -378,23 +380,23 @@ Nodes (11): Schema do Banco (tabela manhwas), PostgreSQL, Manhwa Tracker Backend
 
 ### Community 66 - "mobile/package.json"
 Cohesion: 0.13
-Nodes (14): expo-constants@~18.0.13, expo-linking@~8.0.12, expo-web-browser@~15.0.11, react-native-reanimated@~4.1.1, tailwindcss@^3.3.2, tailwindcss, main, name (+6 more)
+Nodes (14): expo-constants@~18.0.13, expo-device@~8.0.10, expo-system-ui@~6.0.9, react-native-gesture-handler@~2.28.0, react-native-reanimated@~4.1.1, main, name, private (+6 more)
 
 ### Community 67 - "gpt_api.py"
 Cohesion: 0.38
 Nodes (7): chave(), configurado(), escolher_modelo(), gerar(), _headers(), _mime(), modelo()
 
 ### Community 69 - "numpy"
-Cohesion: 0.12
-Nodes (14): _corte_banner(), detectar_blocos(), folhas_de_leitura(), montar_tira(), paginas_contexto(), visao_geral(), alinhar(), capitulos_br() (+6 more)
+Cohesion: 0.14
+Nodes (15): _corte_banner(), detectar_blocos(), folhas_de_leitura(), montar_tira(), paginas_contexto(), visao_geral(), _baixar_tira(), preparar() (+7 more)
 
 ### Community 70 - "sync-queue.ts"
-Cohesion: 0.17
-Nodes (18): adoptServerCurrentChapter(), clearLocalScrollFor(), getLocalScrollEntry(), loadScrollMap(), saveLocalScroll(), saveScrollMap(), ChapterReadOp, drainQueue() (+10 more)
+Cohesion: 0.23
+Nodes (14): adoptServerCurrentChapter(), saveLocalScroll(), ChapterReadOp, drainQueue(), DrainResult, enqueueChapterRead(), enqueueScroll(), loadQueue() (+6 more)
 
 ### Community 71 - "ia_local.py"
-Cohesion: 0.19
-Nodes (10): inclinacao(), _ler_pt(), _chat(), _estilo_pelos_pixels(), _json(), ler_falas(), _medir(), _recorte_png() (+2 more)
+Cohesion: 0.24
+Nodes (8): _chat(), _estilo_pelos_pixels(), _json(), ler_falas(), _medir(), _recorte_png(), traduzir(), traduzir_falas()
 
 ### Community 74 - "ia.py"
 Cohesion: 0.16
@@ -405,48 +407,44 @@ Cohesion: 0.15
 Nodes (12): delete_manhwa(), restaurar_ignorado(), apagar(), check(), existe(), ler(), novo(), rodar() (+4 more)
 
 ### Community 77 - "test_review_all_partial.py"
-Cohesion: 0.12
-Nodes (12): BareScraper, check(), FakeFilenameAttr, FakeMessage, FakeScraper, instalar_scraper_falso(), ler_banco(), main_async() (+4 more)
+Cohesion: 0.21
+Nodes (9): check(), FakeMessage, instalar_scraper_falso(), ler_banco(), main_async(), preparar_banco(), testar_falha_de_persistencia(), testar_get_topic_stats() (+1 more)
 
 ### Community 78 - "📚 Manhwa Tracker"
 Cohesion: 0.16
 Nodes (13): Backend (FastAPI / Python), Frontend (Next.js / React Web), Manhwa Tracker Architecture Overview, fastapi==0.109.0, API Endpoints (resumido), API (resumo), Autor, Estrutura do Projeto (+5 more)
 
 ### Community 79 - "AsyncSession"
-Cohesion: 0.06
-Nodes (29): _buscar_progress(), _capitulos_nao_lidos(), _cliente_esta_velho(), get_cbz_info(), get_manhwas(), _ordem(), get_scroll(), _iso_utc() (+21 more)
+Cohesion: 0.07
+Nodes (28): _buscar_progress(), _capitulos_nao_lidos(), _cliente_esta_velho(), get_cbz_info(), get_manhwas(), _ordem(), get_scroll(), _iso_utc() (+20 more)
 
 ### Community 80 - "Arquitetura do app mobile (leitura offline)"
 Cohesion: 0.19
 Nodes (6): Mobile (Expo / React Native), Arquitetura do app mobile (leitura offline), Expo SDK 54 (mobile), mobile/CLAUDE.md (aponta para AGENTS.md), Welcome to your Expo app (README starter), Leitor .cbz integrado (web e mobile)
 
 ### Community 82 - "test_usage_guard.py"
-Cohesion: 0.14
-Nodes (7): apply(), ApplyCallAndThresholdTests, FakeClock, ParseThresholdTests, rate_limit_info(), parse_threshold(), should_pause()
+Cohesion: 0.12
+Nodes (10): apply(), ApplyCallAndThresholdTests, FakeClock, GuardFlowTestCase, PauseResumeTests, rate_limit_info(), _fmt_time(), record_call() (+2 more)
 
 ### Community 83 - "exemplos.py"
 Cohesion: 0.18
-Nodes (8): _achar(), extrair_pares(), _gravar_registro(), _ler_registro(), _num(), para_prompt(), preparar(), _tira_cbz()
+Nodes (9): _achar(), extrair_pares(), _gravar_registro(), _ler_pt(), _ler_registro(), _num(), para_prompt(), preparar() (+1 more)
 
 ### Community 84 - "tempfile"
-Cohesion: 0.26
-Nodes (10): ManhwaUpdate, update_manhwa(), check(), criar_pasta(), novo_manhwa(), pasta(), renomear(), rodar() (+2 more)
+Cohesion: 0.31
+Nodes (8): get_manhwa(), check(), criar_pasta(), novo_manhwa(), pasta(), renomear(), rodar(), titulo()
 
 ### Community 85 - "devDependencies"
-Cohesion: 0.22
-Nodes (9): devDependencies, eslint@^9.0.0, @expo/ngrok@^4.1.0, @types/react@~19.1.10, typescript@~5.9.2, eslint, @types/react, typescript (+1 more)
+Cohesion: 0.13
+Nodes (13): { defineConfig }, expoConfig, devDependencies, eslint@^9.0.0, eslint-config-expo@~10.0.0, @expo/ngrok@^4.1.0, @types/react@~19.1.10, typescript@~5.9.2 (+5 more)
 
 ### Community 87 - "cv2"
-Cohesion: 0.14
-Nodes (9): _altura_letra(), _apagar_contornado(), _centro_do_balao(), _cor_da_letra(), diagramar(), _layout(), _letras_contornadas(), _parece_letra() (+1 more)
+Cohesion: 0.12
+Nodes (13): _altura_letra(), _apagar_contornado(), _centro_do_balao(), _cor_da_letra(), diagramar(), _distancia_br(), alvo(), d() (+5 more)
 
 ### Community 88 - "README.md"
 Cohesion: 0.20
 Nodes (6): Estrutura, Funcionalidades, Manhwa Tracker — Frontend, Setup, Expo HAS CHANGED, ⚠️ Versão do app + OTA (LER antes de bumpar versão)
-
-### Community 89 - "init_db.py"
-Cohesion: 0.25
-Nodes (5): create_tables(), drop_tables(), check_database_connection(), initialize_database(), main()
 
 ### Community 91 - "perfil_br.py"
 Cohesion: 0.27
@@ -460,37 +458,29 @@ Nodes (5): _erro_geral(), IaIndisponivel, ia_deslogada(), _mis_lim(), escolher_s
 Cohesion: 0.33
 Nodes (6): Estrutura, Funcionalidades, Manhwa Tracker — Mobile, Rodando em dev, Rotas, Setup
 
-### Community 96 - "eslint.config.js"
-Cohesion: 0.33
-Nodes (4): { defineConfig }, expoConfig, eslint-config-expo@~10.0.0, eslint-config-expo
-
-### Community 101 - "downloads.tsx"
-Cohesion: 0.29
-Nodes (8): expo@~54.0.0, canDetectConnection(), ConnectionKind, ExpoNetworkModule, getConnectionKind(), getModule(), useIsOnCellular(), expo
-
 ### Community 105 - "Painel de controle"
 Cohesion: 0.50
 Nodes (3): Abas, Painel de controle, Regras
 
 ## Knowledge Gaps
 - **11 isolated node(s):** `next/core-web-vitals`, `expo/tsconfig.base`, `next/core-web-vitals`, `.claude/CLAUDE.md graphify skill pointer`, `graphify (instruções do projeto)` (+6 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 724 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **40 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 725 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **45 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `TelegramManhwaScraper` connect `TelegramManhwaScraper` to `re`, `telegram_scraper.py`, `test_review_all_partial.py`, `main.py`?**
+- **Why does `TelegramManhwaScraper` connect `TelegramManhwaScraper` to `re`, `BareScraper`, `database.py`, `test_review_all_partial.py`, `.topic_health`, `._get_topic_stats`, `main.py`?**
   _High betweenness centrality (0.017) - this node is a cross-community bridge._
 - **Are the 40 inferred relationships involving `Manhwa` (e.g. with `carregar_amostra()` and `run()`) actually correct?**
   _`Manhwa` has 40 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `next/core-web-vitals`, `expo/tsconfig.base`, `next/core-web-vitals` to the rest of the system?**
   _11 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `re` be split into smaller, more focused modules?**
-  _Cohesion score 0.07127882599580712 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.06734006734006734 - nodes in this community are weakly interconnected._
 - **Why does `Manhwa` connect `Manhwa` to `re`, `saude.py`, `test_delete_ignora_import.py`, `database.py`, `test_review_all_partial.py`, `test_telegram_import.py`, `AsyncSession`, `tempfile`, `TelegramManhwaScraper`, `models.py`, `job.py`, `review_all_manhwas`, `main.py`, `AsyncSession`?**
   _High betweenness centrality (0.010) - this node is a cross-community bridge._
 - **Should `saude.py` be split into smaller, more focused modules?**
-  _Cohesion score 0.0750151240169389 - nodes in this community are weakly interconnected._
-- **Why does `react-native` connect `index.tsx` to `mobile/package.json`, `background-download.ts`, `downloads.tsx`, `ref_react`, `src/components/CbzReader.tsx`, `_layout.tsx`, `downloads.tsx`, `dependencies`, `theme.ts`?**
+  _Cohesion score 0.07049180327868852 - nodes in this community are weakly interconnected._
+- **Why does `react-native` connect `downloads.tsx` to `mobile/package.json`, `background-download.ts`, `ref_react`, `index.tsx`, `src/components/CbzReader.tsx`, `_layout.tsx`, `dependencies`, `theme.ts`?**
   _High betweenness centrality (0.009) - this node is a cross-community bridge._
