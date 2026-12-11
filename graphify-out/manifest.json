@@ -1050,9 +1050,9 @@
     "semantic_hash": ""
   },
   "backend/traducao/mistral_api.py": {
-    "mtime": 1796982891.736261,
-    "seen": 1796982931.5994666,
-    "ast_hash": "e2ef9481614d4e181e9f05e93aeacf0a",
+    "mtime": 1796983435.734446,
+    "seen": 1796983454.5705214,
+    "ast_hash": "e3408ee238f1b919d2e96834a641646a",
     "semantic_hash": ""
   },
   "frontend/package-lock.json": {

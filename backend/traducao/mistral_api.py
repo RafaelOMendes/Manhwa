@@ -20,6 +20,8 @@ BASE = "https://api.mistral.ai/v1"
 TIMEOUT = int(os.environ.get("MISTRAL_TIMEOUT", "900"))
 MSG_CHAVE = ("A chave da Mistral está faltando ou é inválida. Crie em https://console.mistral.ai/api-keys "
              "e coloque MISTRAL_API_KEY=... no backend/.env (depois reinicie o backend).")
+MSG_PLANO = ("A Mistral pede um plano ativo: em https://console.mistral.ai/upgrade/plans escolha o "
+             "plano grátis (Experiment) e confirme o celular.")
 MSG_LIMITE = "A Mistral atingiu o limite de uso do plano grátis. Tente de novo mais tarde."
 _modelo_cache: Optional[str] = None
 # ordem de preferência (o mais forte primeiro); todos leem imagem
@@ -98,6 +100,8 @@ def gerar(prompt: str, imagens: Optional[List[str]] = None, json_saida: bool = T
             continue
         if r.status_code in (401, 403):
             raise ia_situacao.IaIndisponivel(MSG_CHAVE)
+        if r.status_code == 402:
+            raise ia_situacao.IaIndisponivel(MSG_PLANO)
         if r.status_code == 429:  # limite por segundo/minuto (espera) ou do mês (para)
             limites += 1
             if "month" in r.text.lower() or limites >= 4:
