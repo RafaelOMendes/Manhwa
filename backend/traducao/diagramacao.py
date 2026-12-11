@@ -267,7 +267,7 @@ def _centro_do_balao(Q: np.ndarray, rect, escuro: bool, margem: int = 320):
 
 
 def diagramar(Q: np.ndarray, blocos: List[list], itens: Dict[int, Tuple[str, str]],
-              metricas: Optional[dict] = None) -> List[str]:
+              metricas: Optional[dict] = None, perfil: Optional[dict] = None) -> List[str]:
     """Altera `Q` no lugar. `itens`: {id do bloco: (texto pt, estilo)}; estilo "x"
     ou id ausente = não mexe. Devolve um log curto por fala."""
     H, W = Q.shape[:2]
@@ -438,6 +438,14 @@ def diagramar(Q: np.ndarray, blocos: List[list], itens: Dict[int, Tuple[str, str
         else:
             fp, lim_ = FN, (16, 40)
         maxs = int(min(max(cap / CAP[fp] * 1.03, lim_[0]), lim_[1]))
+        if perfil and t["centro"] and sozinho and not t.get("contorno") and st == "n":
+            # tamanho da letra no padrão da scan BR (em relação à largura do balão)
+            lr = perfil.get("letra_rel") or {}
+            bw = t["centro"][2]
+            if lr.get("p75") and maxs * CAP[fp] > lr["p75"] * 1.15 * bw:
+                maxs = max(lim_[0], int(lr["p75"] * 1.15 * bw / CAP[fp]))
+            elif lr.get("mediana") and maxs * CAP[fp] < lr["p25"] * bw:
+                maxs = int(min(lim_[1], lr["mediana"] * bw / CAP[fp]))
         inc = -ITALICO if t["italico"] else 0.0
         prop = (gx1 - gx0 + 1) / max(1, gy1 - gy0 + 1)
         res = None
@@ -501,7 +509,8 @@ def diagramar(Q: np.ndarray, blocos: List[list], itens: Dict[int, Tuple[str, str
             if not t.get("contorno"):
                 m["fora"] = round(float((txt & (t["interior"] == 0)).sum()) / txt.sum(), 3)
             if t["centro"] and sozinho:
-                ys_, xs_ = np.nonzero(txt)
+                m["preench_l"] = round((xs_.max() - xs_.min() + 1) / t["centro"][2], 3)
+                m["letra_rel"] = round(fonte.size * CAP[fp] / t["centro"][2], 4)
                 bx, by, bw, bh = t["centro"][0] - wx0, t["centro"][1] - wy0, t["centro"][2], t["centro"][3]
                 m["desvio"] = round(max(abs((xs_.min() + xs_.max()) / 2 - bx) / bw,
                                         abs((ys_.min() + ys_.max()) / 2 - by) / bh), 3)

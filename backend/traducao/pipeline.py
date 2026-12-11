@@ -20,7 +20,7 @@ from PIL import Image
 
 import threading
 
-from . import asura, creditos, deteccao, diagramacao, ia, nota_diagramacao, ocr, referencia
+from . import asura, creditos, deteccao, diagramacao, ia, nota_diagramacao, ocr, perfil_br, referencia
 
 REGISTRO = ".traducao_claude.json"
 # Imagem final: JPEG 95 sem subamostragem de cor (4:4:4), resolução original — igual ao 100 a olho, metade do tamanho.
@@ -237,9 +237,10 @@ def preparar(slug: str, n: float, tmp: str) -> dict:
 def finalizar(titulo: str, pasta: str, slug: str, prep: dict, itens: dict, info: Optional[dict] = None) -> dict:
     Q = np.load(prep["tira"])
     metricas = {}
-    log = diagramacao.diagramar(Q, prep["blocos"], itens, metricas)
-    try:  # nota de diagramação (inglês sobrando, não coube, fora do balão, centro, tamanho)
-        nota = nota_diagramacao.avaliar(Q, prep["blocos"], itens, metricas)
+    perfil = perfil_br.de(titulo)  # padrão das scans BR (tamanho da letra, quanto do balão ocupa)
+    log = diagramacao.diagramar(Q, prep["blocos"], itens, metricas, perfil)
+    try:  # nota de diagramação (inglês sobrando, não coube, fora do balão, centro, tamanho, padrão da scan)
+        nota = nota_diagramacao.avaliar(Q, prep["blocos"], itens, metricas, perfil=perfil)
         nota["problemas"] = nota["problemas"][:15]
     except Exception as exc:
         nota = {"erro": str(exc)[:200]}

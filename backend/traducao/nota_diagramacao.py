@@ -26,7 +26,8 @@ def _ingles(txt: str) -> int:
 
 
 def avaliar(Q, blocos: List[list], itens: Dict[int, Tuple[str, str]], metricas: Dict[int, dict],
-            ler_ocr: bool = True) -> dict:
+            ler_ocr: bool = True, perfil: dict = None) -> dict:
+    """`perfil` = perfil_br.de(obra): compara preenchimento do balão e tamanho da letra com a scan BR."""
     alvo = [i for i, (t, st) in itens.items() if st != "x" and (t or "").strip() and 0 <= i < len(blocos)]
     lidas, restos = {}, {}
     if ler_ocr and alvo:
@@ -79,6 +80,17 @@ def avaliar(Q, blocos: List[list], itens: Dict[int, Tuple[str, str]], metricas: 
             if d is not None and d > 0.12:
                 nota -= min(30, (d - 0.12) * 150)
                 motivo.append(f"fora do centro ({d:.0%})")
+            pl, lr = (perfil or {}).get("preench_l"), (perfil or {}).get("letra_rel")
+            if pl and m.get("preench_l") is not None:
+                v = m["preench_l"]
+                if v < pl["p25"] - 0.15 or v > pl["p75"] + 0.2:
+                    nota -= 10
+                    motivo.append(f"ocupa {v:.0%} do balão (scan BR: {pl['p25']:.0%}–{pl['p75']:.0%})")
+            if lr and m.get("letra_rel") is not None:
+                v = m["letra_rel"]
+                if v < lr["p25"] * 0.75 or v > lr["p75"] * 1.3:
+                    nota -= 10
+                    motivo.append(f"letra {'menor' if v < lr['p25'] else 'maior'} que a da scan BR")
             tam = m.get("tamanho") or 1
             if tam < 0.7 or tam > 1.45:
                 nota -= 15
