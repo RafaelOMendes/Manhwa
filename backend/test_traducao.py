@@ -143,7 +143,13 @@ if _chave:
     os.environ["GEMINI_API_KEY"] = _chave
 
 print("reserva GPT: Gemini 3x, depois GPT")
-from traducao import gpt_api
+from traducao import gpt_api, mistral_api
+check(mistral_api.escolher_modelo([{"id": "mistral-large-latest", "capabilities": {"vision": False}},
+                                   {"id": "mistral-medium-latest", "capabilities": {"vision": True, "completion_chat": True}},
+                                   {"id": "mistral-small-latest", "capabilities": {"vision": True}}])
+      == "mistral-medium-latest", "Mistral: o mais forte que lê imagem")
+_mis_conf = mistral_api.configurado
+mistral_api.configurado = lambda: False
 check(gpt_api.escolher_modelo(["gpt-4o", "gpt-5", "gpt-5.2", "gpt-5.2-mini", "gpt-5-nano", "o3"]) == "gpt-5.2",
       "GPT: escolhe o principal mais novo")
 check(gemini_api.escolher_modelos(["models/gemini-3.8-flash", "models/gemini-3.7-flash", "models/gemini-3.8-flash-lite",
@@ -183,7 +189,27 @@ try:
         _ia._gerar_json("x"); check(False, "sem GPT devia parar")
     except ia_situacao.IaIndisponivel as e:
         check("limite" in str(e).lower(), "sem GPT: para no limite (e a fila retoma sozinha)")
+    chamadas.clear()
+    _mis_ger, _mis_mod = mistral_api.gerar, mistral_api.modelo
+    def _mis_ok(prompt, imagens=None, json_saida=True):
+        chamadas.append("mistral"); return '{"ok": 3}'
+    mistral_api.gerar, mistral_api.modelo, mistral_api.configurado = _mis_ok, (lambda: "mistral-x"), (lambda: True)
+    gpt_api.configurado = lambda: True
+    check(_ia._gerar_json("x") == {"ok": 3} and chamadas == ["m1", "m2", "mistral"]
+          and _ia.ultimo_uso()["motor"] == "Mistral AI", f"cota do dia do Gemini: vai pra Mistral antes do GPT ({chamadas})")
+    chamadas.clear()
+    def _mis_lim(prompt, imagens=None, json_saida=True):
+        chamadas.append("mistral"); raise ia_situacao.IaIndisponivel(mistral_api.MSG_LIMITE)
+    mistral_api.gerar = _mis_lim
+    check(_ia._gerar_json("x") == {"ok": 1} and chamadas[-2:] == ["mistral", "gpt"], "Mistral no limite: vai pro GPT")
+    gpt_api.configurado = lambda: False
+    try:
+        _ia._gerar_json("x"); check(False, "sem reserva devia parar")
+    except ia_situacao.IaIndisponivel as e:
+        check("limite" in str(e).lower(), "Gemini e Mistral no limite: fila para e retoma")
+    mistral_api.gerar, mistral_api.modelo = _mis_ger, _mis_mod
 finally:
+    mistral_api.configurado = _mis_conf
     (gemini_api.gerar, gpt_api.gerar, gemini_api.configurado, gpt_api.configurado, _ia.ESPERA_GEMINI,
      gemini_api.modelos) = _orig
 

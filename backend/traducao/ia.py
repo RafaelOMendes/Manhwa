@@ -102,13 +102,13 @@ def _rodar(args: list, pasta: str, entrada: str = None) -> dict:
 
 
 def motor() -> str:
-    """Quem traduz: "api" (Gemini, com GPT de reserva — padrão quando há GEMINI_API_KEY
+    """Quem traduz: "api" (Gemini, com Mistral e GPT de reserva — padrão quando há GEMINI_API_KEY
     ou OPENAI_API_KEY) ou "claude". TRADUCAO_IA=claude força o Claude."""
-    from . import gemini_api, gpt_api
+    from . import gemini_api, gpt_api, mistral_api
     forcado = os.environ.get("TRADUCAO_IA", "").lower()
     if forcado == "claude":
         return "claude"
-    return "api" if (gemini_api.configurado() or gpt_api.configurado()) else "claude"
+    return "api" if (gemini_api.configurado() or mistral_api.configurado() or gpt_api.configurado()) else "claude"
 
 
 import threading as _threading
@@ -125,9 +125,9 @@ ESPERA_GEMINI = float(os.environ.get("TRADUCAO_GEMINI_ESPERA", "60"))
 
 def _gerar_json(prompt: str, imagens: Optional[List[str]] = None, validar=None) -> dict:
     """Gemini (sempre o melhor modelo da conta — nunca troca por um pior): 3 tentativas, uma por
-    minuto. Se não der, GPT; sem GPT, a fila para e retoma sozinha."""
+    minuto. Se não der, Mistral (grátis), depois GPT; sem reserva, a fila para e retoma sozinha."""
     import time
-    from . import gemini_api, gpt_api
+    from . import gemini_api, gpt_api, mistral_api
     erro = None
     if gemini_api.configurado():
         try:
@@ -156,6 +156,16 @@ def _gerar_json(prompt: str, imagens: Optional[List[str]] = None, validar=None) 
             tentativas += 1
             if tentativas < TENTATIVAS_GEMINI and fila:
                 time.sleep(ESPERA_GEMINI)
+    if mistral_api.configurado():
+        print(f"🔁 Gemini falhou ({str(erro)[:120]}): usando a Mistral.")
+        try:
+            out = mistral_api.extrair_json(mistral_api.gerar(prompt, imagens))
+            _uso.info = {"motor": "Mistral AI", "modelo": mistral_api.modelo()}
+            return validar(out) if validar else out
+        except Exception as exc:
+            if isinstance(exc, ia_situacao.IaIndisponivel) and "chave" in str(exc).lower():
+                print(f"⚠️ {exc}")
+            erro = exc
     if gpt_api.configurado():
         print(f"🔁 Gemini falhou ({str(erro)[:120]}): usando o GPT.")
         out = gpt_api.extrair_json(gpt_api.gerar(prompt, imagens))
@@ -399,9 +409,9 @@ def sondar_limite() -> Optional[bool]:
     """Chamada mínima ao `claude -p` pra saber se o limite de uso já liberou.
     True = respondeu; False = ainda no limite (ou deslogado); None = outro erro."""
     if motor() == "api":
-        from . import gemini_api, gpt_api
+        from . import gemini_api, gpt_api, mistral_api
         livre = None
-        for m in (gemini_api, gpt_api):
+        for m in (gemini_api, mistral_api, gpt_api):
             if not m.configurado():
                 continue
             try:
