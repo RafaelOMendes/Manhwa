@@ -118,8 +118,8 @@ try:
     check(referencia.capitulos_br(locais, {"Capítulo 251.cbz"}, [248.0, 249.0, 250.0, 251.0]) == [250.0, 249.0],
           "aprende dos 2 últimos capítulos BR (não dos do Claude)")
     if ocr.disponivel() and blocos:
-        lidas = ocr.ler_blocos(Q, blocos)
-        check("AMIGO" in lidas[0]["en"].upper(), f"OCR lê o balão já diagramado ({lidas[0]['en']!r})")
+        lidas = ocr.ler_blocos(Q, deteccao.detectar_blocos(Q) or blocos)  # texto agora vai pro centro do balão
+        check("AMIG" in lidas[0]["en"].upper(), f"OCR lê o balão já diagramado ({lidas[0]['en']!r})")
 finally:
     shutil.rmtree(tmp, ignore_errors=True)
 

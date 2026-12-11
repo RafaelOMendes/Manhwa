@@ -94,14 +94,191 @@ def _layout(texto, fp, size, permitido, cx, cy, ls=1.24, proporcao=None, inc=0.0
     return (fonte, melhor[1]) if melhor else None
 
 
+FINO = 9  # "fundo" mais fino que isso (px de raio) é contorno de letra, não balão
+
+
+def _altura_letra(m: np.ndarray) -> int:
+    """Altura típica de letra num componente de contorno/letra: mediana da altura dos buracos
+    (letras dentro do contorno) ou das partes, ignorando ruído."""
+    cnts, _ = cv2.findContours(m.astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+    inter = np.zeros(m.shape, np.uint8)
+    cv2.drawContours(inter, cnts, -1, 1, -1)
+    buracos = (inter == 1) & ~m
+    n, _, st, _ = cv2.connectedComponentsWithStats(buracos.astype(np.uint8), 8)
+    alts = sorted(st[k, 3] for k in range(1, n) if st[k, 3] > 6 and st[k, 4] > 15)
+    return int(alts[len(alts) // 2]) if len(alts) >= 3 else 0
+
+
+def _parece_letra(st_k, alt_ref: float) -> bool:
+    """Componente com tamanho de letra/palavra (não faixa de velocidade nem fundo)."""
+    w, h, area = st_k[2], st_k[3], st_k[4]
+    return area >= 20 and 0.35 * alt_ref <= h <= 8 * alt_ref and w <= 14 * alt_ref  # até um bloco de linhas
+
+
+def _letras_contornadas(claro, lab, n, r, comp) -> bool:
+    """Letras claras com contorno escuro em cima de fundo irregular (linhas de velocidade):
+    o maior "fundo" no retângulo não é balão, as letras são componentes finos do tamanho de letra."""
+    rx0, ry0, rx1, ry1 = r
+    alt = ry1 - ry0 + 1
+    if comp[ry0:ry1 + 1, rx0:rx1 + 1].mean() > 0.5:  # retângulo é quase todo fundo: balão de verdade
+        return False
+    sub = lab[ry0:ry1 + 1, rx0:rx1 + 1]
+    ks = [k for k in np.unique(sub) if k]
+    if not ks:
+        return False
+    _, _, st, _ = cv2.connectedComponentsWithStats(claro.astype(np.uint8), 8)
+    letras = [k for k in ks if k < len(st) and _parece_letra(st[k], min(alt, 60))]
+    area_letras = sum(int((sub == k).sum()) for k in letras)
+    area_fundo = int((sub == lab[comp.astype(bool)][0]).sum()) if comp.any() else 0
+    # comp = componente de maior sobreposição: se for "fundo" grande e irregular e houver muitas letras finas
+    eh_grande = comp.sum() > 40 * alt * alt
+    return eh_grande and len(letras) >= 3 and area_letras > 0.25 * max(1, area_fundo)
+
+
+def _apagar_contornado(Q, rect, escuro: bool, margem: int = 320, so_letra_vazada: bool = False,
+                       min_frac: float = 0.0):
+    """Texto com contorno sobre a arte. Junta todas as letras contornadas coladas na frase
+    (o OCR às vezes só pega um pedaço dela), apaga com inpaint e devolve o trabalho pra fase 2.
+    Dois jeitos: borda clara em volta de letra escura/colorida (o claro É o contorno) ou letra
+    clara com contorno escuro (o claro É a letra)."""
+    H, W = Q.shape[:2]
+    x0, y0, x1, y1 = rect
+    wx0, wy0, wx1, wy1 = max(0, x0 - margem), max(0, y0 - margem), min(W, x1 + margem), min(H, y1 + margem)
+    win = Q[wy0:wy1, wx0:wx1]
+    claro = (win.max(axis=2) < 70) if escuro else (win.min(axis=2) > 195)
+    n, lab, st, _ = cv2.connectedComponentsWithStats(claro.astype(np.uint8), 8)
+    rx0, ry0, rx1, ry1 = x0 - wx0, y0 - wy0, x1 - wx0, y1 - wy0
+    ov = np.bincount(lab[ry0:ry1 + 1, rx0:rx1 + 1].ravel(), minlength=n)
+    ov[0] = 0
+    if ov.max() == 0:
+        return None
+    # componentes finos (contorno/letra), não muito grandes: candidatos a fazer parte da frase
+    finos = [k for k in range(1, n) if st[k, 4] >= 20 and st[k, 3] < 0.6 * win.shape[0] and st[k, 2] < 0.9 * win.shape[1]]
+    dt = cv2.distanceTransform(claro.astype(np.uint8), cv2.DIST_L2, 3)
+    maxdt = np.zeros(n, np.float32)
+    np.maximum.at(maxdt, lab.ravel(), dt.ravel())
+    finos = [k for k in finos if maxdt[k] < FINO]
+    k0 = int(ov.argmax())
+    grande = st[k0, 4] > 40 * (ry1 - ry0 + 1) ** 2 or st[k0, 3] > 3 * (ry1 - ry0 + 1)
+    alt_ref = _altura_letra(lab == k0) if not grande else 0
+    if not alt_ref:
+        alt_ref = min(ry1 - ry0 + 1, 60)
+    alt_ref = max(12, alt_ref)
+    finos = [k for k in finos if _parece_letra(st[k], alt_ref)]
+    # cresce a partir do que está no retângulo: junta os vizinhos próximos (mesma frase)
+    escolhidos = {k for k in finos if ov[k] > 0} | (set() if grande else {k0})
+    if not escolhidos:
+        return None
+    caixa = [rx0, ry0, rx1, ry1]
+    for k in escolhidos:
+        caixa = [min(caixa[0], st[k, 0]), min(caixa[1], st[k, 1]),
+                 max(caixa[2], st[k, 0] + st[k, 2]), max(caixa[3], st[k, 1] + st[k, 3])]
+    gx, gy = 1.2 * alt_ref, 0.7 * alt_ref
+    mudou = True
+    while mudou:
+        mudou = False
+        for k in finos:
+            if k in escolhidos:
+                continue
+            a0, b0, a1, b1 = st[k, 0], st[k, 1], st[k, 0] + st[k, 2], st[k, 1] + st[k, 3]
+            if a1 >= caixa[0] - gx and a0 <= caixa[2] + gx and b1 >= caixa[1] - gy and b0 <= caixa[3] + gy \
+                    and st[k, 3] < 8 * alt_ref:
+                escolhidos.add(k)
+                caixa = [min(caixa[0], a0), min(caixa[1], b0), max(caixa[2], a1), max(caixa[3], b1)]
+                mudou = True
+    c = np.isin(lab, list(escolhidos))
+    cnts, _ = cv2.findContours(c.astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+    interior = np.zeros(c.shape, np.uint8)
+    cv2.drawContours(interior, cnts, -1, 1, -1)
+    h = (interior == 1) & ~c
+    if c.sum() < 40:
+        return None
+    if min_frac and c[ry0:ry1 + 1, rx0:rx1 + 1].mean() < min_frac:
+        return None  # só miolo de letra comum (o "O", o "A"), não letra clara contornada
+    if so_letra_vazada and h.sum() < 0.8 * c.sum():
+        return None  # letra comum (traço cheio), não letra vazada com contorno
+    if h.sum() > 0.5 * c.sum():  # letra (buracos) dentro do contorno
+        letra, borda = np.median(win[h], axis=0), np.median(win[c], axis=0)
+        texto, base_alt = c | h, h
+    else:  # o claro é a própria letra; o contorno é o anel em volta
+        anel = cv2.dilate(c.astype(np.uint8), np.ones((5, 5), np.uint8)).astype(bool) & ~c
+        letra, borda = np.median(win[c], axis=0), np.median(win[anel], axis=0)
+        texto, base_alt = c | h, c
+    ys, xs = np.nonzero(texto)
+    gx0, gy0, gx1, gy1 = int(xs.min()), int(ys.min()), int(xs.max()), int(ys.max())
+    mascara = cv2.dilate(texto.astype(np.uint8), np.ones((9, 9), np.uint8))
+    win[:] = cv2.inpaint(np.ascontiguousarray(win), mascara, 7, cv2.INPAINT_TELEA)
+    nn, _, s2, _ = cv2.connectedComponentsWithStats(base_alt.astype(np.uint8), 8)
+    alts = sorted(s2[k, 3] for k in range(1, nn) if s2[k, 3] > 8)
+    cap = alts[len(alts) // 2] if alts else 25
+    return dict(contorno=True, cor=tuple(int(v) for v in letra), borda=tuple(int(v) for v in borda),
+                win=(wx0, wy0, wx1, wy1), gb=(wx0 + gx0, wy0 + gy0, wx0 + gx1, wy0 + gy1), cap=cap,
+                escuro=False, italico=False, centro=None, interior=np.ones(c.shape, np.uint8))
+
+
+def _cor_da_letra(win: np.ndarray, glifo: np.ndarray, escuro: bool):
+    """Cor do texto original (miolo das letras). Preto/branco puro quando é quase neutro
+    (fica nítido); a cor de verdade quando a scan usa letra colorida (vermelho, azul...)."""
+    neutro = (255, 255, 255) if escuro else (0, 0, 0)
+    miolo = cv2.erode(glifo.astype(np.uint8), np.ones((3, 3), np.uint8)).astype(bool)
+    if miolo.sum() < 30:
+        miolo = glifo
+    if miolo.sum() < 30:
+        return neutro
+    px = win[miolo].astype(np.int16)
+    med = np.median(px, axis=0)
+    sat = med.max() - med.min()
+    if sat < 60:  # cinza/preto/branco: usa o neutro
+        return neutro
+    return tuple(int(v) for v in med)
+
+
+def _centro_do_balao(Q: np.ndarray, rect, escuro: bool, margem: int = 320):
+    """Centro do balão em coordenadas da tira (olha uma janela grande em volta da fala).
+    Só quando o balão é fechado e cabe na janela; senão None (texto solto/narração em cima
+    da arte: fica onde o original estava)."""
+    H, W = Q.shape[:2]
+    x0, y0, x1, y1 = rect
+    wx0, wy0, wx1, wy1 = max(0, x0 - margem), max(0, y0 - margem), min(W, x1 + margem), min(H, y1 + margem)
+    win = Q[wy0:wy1, wx0:wx1]
+    bg = (win.max(axis=2) < 70) if escuro else (win.min(axis=2) > 195)
+    n, lab, _, _ = cv2.connectedComponentsWithStats(bg.astype(np.uint8), 8)
+    ov = np.bincount(lab[y0 - wy0:y1 - wy0 + 1, x0 - wx0:x1 - wx0 + 1].ravel(), minlength=n)
+    ov[0] = 0
+    if ov.max() == 0:
+        return None
+    comp = (lab == ov.argmax()).astype(np.uint8)
+    ys, xs = np.nonzero(comp)
+    h, w = comp.shape
+    # encosta na janela (onde a janela não é a borda da tira) = não é balão fechado
+    if (xs.min() == 0 and wx0 > 0) or (ys.min() == 0 and wy0 > 0) or \
+            (xs.max() >= w - 1 and wx1 < W) or (ys.max() >= h - 1 and wy1 < H):
+        return None
+    if xs.min() == 0 or xs.max() >= w - 1:  # ocupa a largura toda da tira: fundo do quadro, não balão
+        return None
+    cnts, _ = cv2.findContours(comp, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+    interior = np.zeros_like(comp)
+    cv2.drawContours(interior, cnts, -1, 1, -1)
+    dist = cv2.distanceTransform(interior, cv2.DIST_L2, 5)
+    fy, fx = np.nonzero(dist > dist.max() * 0.5)  # parte "funda": ignora rabicho e bordas
+    return wx0 + float(fx.mean()), wy0 + float(fy.mean())
+
+
 def diagramar(Q: np.ndarray, blocos: List[list], itens: Dict[int, Tuple[str, str]]) -> List[str]:
     """Altera `Q` no lugar. `itens`: {id do bloco: (texto pt, estilo)}; estilo "x"
     ou id ausente = não mexe. Devolve um log curto por fala."""
     H, W = Q.shape[:2]
     log = []
+    itens = dict(itens)
     rects = {i: blocos[i][:4] for i, (t, st) in itens.items()
              if 0 <= i < len(blocos) and st != "x" and (t or "").strip()}
     trabalhos = []
+    # centro de cada balão antes de apagar qualquer texto (a fase 1 mexe em Q)
+    centros = {}
+    for i, (x0, y0, x1, y1) in rects.items():
+        sub0 = Q[y0:y1 + 1, x0:x1 + 1]
+        esc0 = (sub0.max(axis=2) < 60).sum() > (sub0.min(axis=2) > 200).sum()
+        centros[i] = _centro_do_balao(Q, (x0, y0, x1, y1), esc0)
     # fase 1: analisa e apaga tudo (antes de escrever, pra uma fala não apagar a outra)
     for i, (x0, y0, x1, y1) in rects.items():
         m = 90
@@ -122,6 +299,26 @@ def diagramar(Q: np.ndarray, blocos: List[list], itens: Dict[int, Tuple[str, str
         interior = np.zeros_like(comp)
         cv2.drawContours(interior, cnts, -1, 1, -1)
         holes = (interior == 1) & (comp == 0)
+        aberto = comp[0].any() or comp[-1].any() or comp[:, 0].any() or comp[:, -1].any()
+        vazada = None
+        if aberto and comp[ry0:ry1 + 1, rx0:rx1 + 1].mean() < 0.7:
+            # fundo claro irregular (degradê, linhas de velocidade): letra clara vazada com contorno escuro?
+            vazada = _apagar_contornado(Q, (x0, y0, x1, y1), escuro, min_frac=0.2)
+        if vazada:
+            vazada["i"] = i
+            trabalhos.append(vazada)
+            continue
+        if cv2.distanceTransform(comp, cv2.DIST_L2, 3).max() < FINO or \
+                _letras_contornadas(bg, lab, n, (rx0, ry0, rx1, ry1), comp):
+            # não é balão: é texto com contorno solto em cima da arte (o "fundo" achado é só
+            # a borda das letras). Apaga tudo recompondo a arte e reescreve com as mesmas cores.
+            t = _apagar_contornado(Q, (x0, y0, x1, y1), escuro)
+            if t:
+                t["i"] = i
+                trabalhos.append(t)
+            else:
+                log.append(f"{i}: contorno sem letras")
+            continue
         hn, hl, hs, _ = cv2.connectedComponentsWithStats(holes.astype(np.uint8), 8)
         glifo = np.zeros(holes.shape, bool)
         meus = []
@@ -146,7 +343,9 @@ def diagramar(Q: np.ndarray, blocos: List[list], itens: Dict[int, Tuple[str, str
             log.append(f"{i}: sem glifos")
             continue
         cor_bg = np.median(win[comp == 1], axis=0).astype(np.uint8)
+        cor_letra = _cor_da_letra(win, glifo, escuro)
         em = cv2.dilate(glifo.astype(np.uint8), np.ones((5, 5), np.uint8)) & interior
+        original = win.copy()  # se a tradução não couber no balão, volta e apaga do outro jeito
         win[em == 1] = cor_bg
         gx0 = min(b[0] for b in meus); gy0 = min(b[1] for b in meus)
         gx1 = max(b[2] for b in meus); gy1 = max(b[3] for b in meus)
@@ -166,7 +365,21 @@ def diagramar(Q: np.ndarray, blocos: List[list], itens: Dict[int, Tuple[str, str
         cap = alts[len(alts) // 2] if alts else 25
         trabalhos.append(dict(i=i, win=(wx0, wy0, wx1, wy1), interior=interior,
                               gb=(wx0 + gx0, wy0 + gy0, wx0 + gx1, wy0 + gy1), cap=cap, escuro=escuro,
-                              italico=italico))
+                              italico=italico, cor=cor_letra, centro=centros.get(i),
+                              original=original, apagado=em, cor_bg=tuple(int(v) for v in cor_bg)))
+    # mesma frase quebrada em vários blocos pelo OCR: junta numa fala só (senão uma esconde a outra)
+    juntos = []
+    for t in sorted(trabalhos, key=lambda t: t["i"]):
+        if t.get("contorno") and juntos and juntos[-1].get("contorno"):
+            a, b = juntos[-1]["gb"], t["gb"]
+            if a[0] <= b[2] and b[0] <= a[2] and a[1] <= b[3] and b[1] <= a[3]:
+                j = juntos[-1]
+                j["gb"] = (min(a[0], b[0]), min(a[1], b[1]), max(a[2], b[2]), max(a[3], b[3]))
+                itens[j["i"]] = (f'{itens[j["i"]][0]} {itens[t["i"]][0]}', itens[j["i"]][1])
+                log.append(f'{t["i"]}: junto com {j["i"]}')
+                continue
+        juntos.append(t)
+    trabalhos = juntos
     # fase 2: escreve
     caixas = {t["i"]: t["gb"] for t in trabalhos}
     for t in trabalhos:
@@ -176,8 +389,13 @@ def diagramar(Q: np.ndarray, blocos: List[list], itens: Dict[int, Tuple[str, str
         wx0, wy0, wx1, wy1 = t["win"]
         win = Q[wy0:wy1, wx0:wx1]
         gx0, gy0, gx1, gy1 = [v - o for v, o in zip(t["gb"], (wx0, wy0, wx0, wy0))]
-        dist = cv2.distanceTransform(t["interior"], cv2.DIST_L2, 5)
-        permitido = dist > (7 if t["escuro"] else 9)
+        if t.get("contorno"):
+            permitido = np.zeros(t["interior"].shape, bool)
+            mx, my = int((gx1 - gx0) * 0.3) + 20, int((gy1 - gy0) * 0.25) + 14
+            permitido[max(0, gy0 - my):gy1 + my, max(0, gx0 - mx):gx1 + mx] = True
+        else:
+            dist = cv2.distanceTransform(t["interior"], cv2.DIST_L2, 5)
+            permitido = dist > (7 if t["escuro"] else 9)
         lim = np.zeros_like(permitido)
         ex = 45
         lim[max(0, gy0 - ex):gy1 + ex, max(0, gx0 - ex * 2):gx1 + ex * 2] = True
@@ -188,7 +406,17 @@ def diagramar(Q: np.ndarray, blocos: List[list], itens: Dict[int, Tuple[str, str
             a0, b0, a1, b1 = bb[0] - wx0, bb[1] - wy0, bb[2] - wx0, bb[3] - wy0
             permitido[max(0, b0 - 12):max(0, b1 + 12), max(0, a0 - 12):max(0, a1 + 12)] = False
         cx, cy = (gx0 + gx1) / 2, (gy0 + gy1) / 2
+        def _dentro(bb):  # outra fala com o centro dentro deste mesmo balão?
+            ox, oy = int((bb[0] + bb[2]) / 2) - wx0, int((bb[1] + bb[3]) / 2) - wy0
+            return 0 <= oy < t["interior"].shape[0] and 0 <= ox < t["interior"].shape[1] and t["interior"][oy, ox]
+        sozinho = not any(k != i and _dentro(bb) for k, bb in caixas.items())
+        if t["centro"] and sozinho:  # balão fechado com uma fala só: centraliza no balão, não no texto antigo
+            bx, by = t["centro"][0] - wx0, t["centro"][1] - wy0
+            if 0 <= int(by) < permitido.shape[0] and 0 <= int(bx) < permitido.shape[1] and permitido[int(by), int(bx)]:
+                cx, cy = bx, by
         cap = t["cap"]
+        if t.get("contorno") and st == "n":
+            st = "s"  # texto solto com contorno nas scans é sempre fonte forte
         if st == "g" or (st == "s" and re.match(r"^\W*(\w)-", texto)):
             fp, lim_ = FM, ((30, 95) if st == "g" else (26, 56))
         elif st == "s":
@@ -209,11 +437,25 @@ def diagramar(Q: np.ndarray, blocos: List[list], itens: Dict[int, Tuple[str, str
                 res = _layout(texto, fp, size, permitido, xs.mean(), ys.mean(), inc=inc)
                 if res:
                     break
+        if not res and "original" in t:
+            # não coube no "balão" (fundo irregular: linhas de velocidade, degradê…): volta o
+            # original, apaga só as letras recompondo a arte e escreve com contorno, mais folgado
+            win[:] = t["original"]
+            masc = cv2.dilate(t["apagado"], np.ones((5, 5), np.uint8))
+            win[:] = cv2.inpaint(np.ascontiguousarray(win), masc, 7, cv2.INPAINT_TELEA)
+            t.update(contorno=True, borda=t["cor_bg"])
+            permitido = np.zeros(permitido.shape, bool)
+            mx, my = int((gx1 - gx0) * 0.35) + 24, int((gy1 - gy0) * 0.3) + 16
+            permitido[max(0, gy0 - my):gy1 + my, max(0, gx0 - mx):gx1 + mx] = True
+            for size in range(maxs, 11, -1):
+                res = _layout(texto, fp, size, permitido, cx, cy, inc=inc)
+                if res:
+                    break
         if not res:
             log.append(f"{i}: NÃO COUBE")
             continue
         fonte, linhas = res
-        cor = 255 if t["escuro"] else 0
+        cor = np.array(t["cor"], np.float32)
         camada = Image.new("L", (win.shape[1], win.shape[0]), 0)
         d = ImageDraw.Draw(camada)
         for ln, x, y in linhas:
@@ -224,6 +466,14 @@ def diagramar(Q: np.ndarray, blocos: List[list], itens: Dict[int, Tuple[str, str
             yc = (min(ys) + max(ys) + fonte.size * 1.24) / 2
             M = np.float32([[1, inc, -inc * yc], [0, 1, 0]])
             alfa = cv2.warpAffine(alfa, M, (alfa.shape[1], alfa.shape[0]), flags=cv2.INTER_LINEAR)
+        if t.get("contorno"):  # contorno da cor original por baixo da letra
+            sw = max(2, fonte.size // 7)
+            cam_b = Image.new("L", (win.shape[1], win.shape[0]), 0)
+            db = ImageDraw.Draw(cam_b)
+            for ln, x, y in linhas:
+                db.text((x, y), ln, font=fonte, fill=255, stroke_width=sw, stroke_fill=255)
+            ab = (np.array(cam_b).astype(np.float32) / 255)[:, :, None]
+            win[:] = (win * (1 - ab) + np.array(t["borda"], np.float32) * ab).astype(np.uint8)
         a = (alfa.astype(np.float32) / 255)[:, :, None]
         win[:] = (win * (1 - a) + cor * a).astype(np.uint8)
         log.append(f"{i}: {fonte.size}px {len(linhas)} linhas{' itálico' if inc else ''}")
