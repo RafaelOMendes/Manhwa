@@ -107,8 +107,9 @@ def capitulos_br(locais: dict, do_claude: set, caps_asura: list, quantos: int = 
     return [n for n in sorted(locais, reverse=True) if locais[n] not in do_claude and n in asura_set][:quantos]
 
 
-def extrair(caminho_cbz: str, slug: str, n: float) -> List[dict]:
-    """Pares {en, pt} limpos do capítulo `n` (cbz BR local × Asura)."""
+def extrair(caminho_cbz: str, slug: str, n: float, revisar: bool = True, obra: str = "") -> List[dict]:
+    """Pares {en, pt} limpos do capítulo `n` (cbz BR local × Asura). Com `revisar`, a IA descarta
+    os pares casados errado e corrige os erros de leitura do OCR no texto da scan (traducao.revisao)."""
     urls = asura.paginas(slug, n)
     if not urls:
         return []
@@ -117,4 +118,7 @@ def extrair(caminho_cbz: str, slug: str, n: float) -> List[dict]:
     del Qe
     pt = _falas(_tira_do_cbz(caminho_cbz))
     pares = [p for p in alinhar(en, pt) if par_limpo(p)]
+    if revisar:
+        from . import revisao
+        pares = revisao.revisar_pares(pares, obra)
     return pares[:MAX_EXEMPLOS]

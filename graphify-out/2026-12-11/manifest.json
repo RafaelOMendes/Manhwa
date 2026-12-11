@@ -918,9 +918,9 @@
     "semantic_hash": ""
   },
   "backend/test_traducao.py": {
-    "mtime": 1797012559.043578,
-    "seen": 1797012578.1223407,
-    "ast_hash": "cd9389934cbcfe9e4df3822c913234d7",
+    "mtime": 1797013831.1980753,
+    "seen": 1797013863.303086,
+    "ast_hash": "b4c5e442a971f859e729f2272898860d",
     "semantic_hash": ""
   },
   "backend/traducao/__init__.py": {
@@ -948,9 +948,9 @@
     "semantic_hash": ""
   },
   "backend/traducao/ia.py": {
-    "mtime": 1797010723.1891038,
-    "seen": 1797010867.3409264,
-    "ast_hash": "cbf9a1dd95051366f12ace100b117d86",
+    "mtime": 1797013831.1970763,
+    "seen": 1797013863.303086,
+    "ast_hash": "f0bba2f0984662084be5ffac2c6bfde7",
     "semantic_hash": ""
   },
   "backend/traducao/job.py": {
@@ -1032,27 +1032,15 @@
     "semantic_hash": ""
   },
   "backend/traducao/gemini_api.py": {
-    "mtime": 1796959053.1219196,
-    "seen": 1796959417.9140706,
-    "ast_hash": "e4080a89f637e494e5bbf0d7e3a831cc",
-    "semantic_hash": ""
-  },
-  "backend/traducao/gpt_api.py": {
-    "mtime": 1796957954.7829506,
-    "seen": 1796958570.691517,
-    "ast_hash": "1264c2a1b123981caa1c8a04e2509ec1",
+    "mtime": 1797013831.1970763,
+    "seen": 1797013863.303086,
+    "ast_hash": "f7b1a397e2e8c6c8d8f48a5f0f03cd80",
     "semantic_hash": ""
   },
   "backend/traducao/creditos.py": {
     "mtime": 1796982891.8286195,
     "seen": 1796982931.5994666,
     "ast_hash": "d41144fba592a01cc8ae5f197e3a0afa",
-    "semantic_hash": ""
-  },
-  "backend/traducao/mistral_api.py": {
-    "mtime": 1796983435.734446,
-    "seen": 1796983454.5705214,
-    "ast_hash": "e3408ee238f1b919d2e96834a641646a",
     "semantic_hash": ""
   },
   "backend/traducao/corpus_br.json": {

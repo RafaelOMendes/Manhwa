@@ -358,7 +358,15 @@ def traduzir_lote(titulo: str, capitulos: List[dict], glossario: dict, resumo_an
         prompt = prompt.replace("(ferramenta Read)", "(imagens anexadas)") + PROMPT_JSON
         imagens = [os.path.abspath(p) for _, p in folhas] + [os.path.abspath(p) for _, p in paginas]
         out = _gerar_json(prompt, imagens, _validar_lote)
-        out["_ia"] = dict(ultimo_uso(), metodo="ocr+paginas" if paginas else "ocr")
+        uso = ultimo_uso()
+        metodo = "ocr+paginas" if paginas else "ocr"
+        from . import revisao  # segunda passada: o revisor procura erros e corrige só o que precisa
+        if revisao.disponivel():
+            out, correcoes = revisao.revisar_traducao(titulo, capitulos, out, contexto, exemplos_txt, folhas_txt, imagens)
+            out["_revisao"] = correcoes
+            metodo += "+revisao"
+            print(f"🔎 revisão: {len(correcoes)} fala(s) corrigida(s)")
+        out["_ia"] = dict(uso, metodo=metodo)
         return out
     ferramentas = "Read" if folhas else ""
     args = [*cmd, "-p", "--output-format", "json", "--json-schema", json.dumps(SCHEMA_LOTE),

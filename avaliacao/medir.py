@@ -17,6 +17,12 @@ OBRAS = {"nano": "Nano Machine", "myst": "Myst Might Mayhem", "mage": "Infinite 
          "duque": "The Regressed Son of a Duke is an Assassin", "estrelas": "Star Embracing Swordmaster",
          "eleceed": "Eleceed"}
 PARES = os.path.join(AQUI, "pares")
+REVISADOS = os.path.join(AQUI, "pares_revisados")  # revisar_pares.py: casamento conferido e OCR corrigido pela IA
+
+
+def arq_pares(k, c):
+    r = os.path.join(REVISADOS, f"{k}_{c:g}.json")
+    return r if os.path.exists(r) else os.path.join(PARES, f"{k}_{c:g}.json")
 
 
 def limpo(p):  # par utilizável para medir (OCR das duas versões legível)
@@ -72,13 +78,15 @@ def conjunto():
     for k, v in caps.items():
         vistos = set()
         for c in v[2:]:
-            for x in json.load(open(os.path.join(PARES, f"{k}_{c:g}.json"), encoding="utf-8")):
+            for x in json.load(open(arq_pares(k, c), encoding="utf-8")):
                 if boa(x) and x["en"] not in vistos:
                     vistos.add(x["en"]); banco.append({"obra": OBRAS[k], **x})
     return caps, teste, banco
 
 
 def preparar(motor):
+    from traducao import revisao
+    revisao.REVISAR = os.environ.get("REVISAO") == "1"  # padrão: mede a tradução crua de cada motor
     caps, teste, banco = conjunto()
     ia._GUIA = banco
     _teste = {(OBRAS[k], c) for k, cs in teste.items() for c in cs}
@@ -127,7 +135,7 @@ if __name__ == "__main__":
             destino = os.path.join(pasta, f"{k}_{c:g}.json")
             if os.path.exists(destino):
                 continue
-            pares = [p for p in json.load(open(os.path.join(PARES, f"{k}_{c:g}.json"), encoding="utf-8")) if limpo(p)]
+            pares = [p for p in json.load(open(arq_pares(k, c), encoding="utf-8")) if limpo(p)]
             falas = [{"id": i, "en": p["en"], "escuro": False, "alt": 0, "duvida": False} for i, p in enumerate(pares)]
             t = time.time()
             try:

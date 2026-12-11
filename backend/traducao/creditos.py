@@ -30,6 +30,14 @@ METODOS = {
     "ocr+paginas": "Texto em inglês lido por OCR local (RapidOCR, na placa de vídeo). A IA traduziu "
                    "vendo as páginas com cada balão numerado (cena, quem fala, emoção) e o contexto da "
                    "história (resumo e glossário), no estilo das scans BR. Balões redesenhados automaticamente.",
+    "ocr+revisao": "Texto em inglês lido por OCR local (RapidOCR). A IA traduziu com o contexto da história "
+                   "(resumo e glossário) e depois revisou a própria tradução (sentido, nomes e termos). "
+                   "Balões redesenhados automaticamente.",
+    "ocr+paginas+revisao": "Texto em inglês lido por OCR local (RapidOCR, na placa de vídeo). A IA traduziu "
+                           "vendo as páginas com cada balão numerado (cena, quem fala, emoção) e o contexto da "
+                           "história, no estilo das scans BR, e depois uma segunda passada revisou a tradução "
+                           "(sentido, nomes e termos, gênero e tratamento pela cena). Balões redesenhados "
+                           "automaticamente."
 }
 
 

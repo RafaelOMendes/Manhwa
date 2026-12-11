@@ -315,6 +315,44 @@ async def _retomada():
 
 asyncio.run(_retomada())
 
+print("revisão por IA (pares da scan e tradução)")
+from traducao import revisao, ia as _iar
+_orig_rev = (_iar._gerar_json, _iar.motor, revisao.REVISAR)
+_iar.motor = lambda: "api"
+revisao.REVISAR = True
+try:
+    pares_t = [{"en": "I'M HUNGRY.", "pt": "ESTOU COM FOMF."}, {"en": "LET'S GO.", "pt": "ELE MORREU?"},
+               {"en": "WAIT!", "pt": "ESPERA!"}]
+    _iar._gerar_json = lambda prompt, imagens=None, validar=None: validar({"pares": [
+        {"i": 0, "ok": True, "pt": "ESTOU COM FOME."}, {"i": 1, "ok": False, "pt": "ELE MORREU?"},
+        {"i": 2, "ok": True, "pt": "ESPERA!"}]})
+    r = revisao.revisar_pares(pares_t, "Obra")
+    check(len(r) == 2 and r[0]["pt"] == "ESTOU COM FOME." and r[0]["pt_ocr"] == "ESTOU COM FOMF."
+          and r[1]["pt"] == "ESPERA!" and "pt_ocr" not in r[1] and all(x.get("revisado") for x in r),
+          "pares: descarta o casado errado e corrige só o OCR")
+    def _falha(prompt, imagens=None, validar=None):
+        raise RuntimeError("limite")
+    _iar._gerar_json = _falha
+    check(revisao.revisar_pares(pares_t) == pares_t, "pares: revisão falhou → ficam como vieram")
+    caps_t = [{"num": "5", "falas": [{"id": 0, "en": "THANK YOU."}, {"id": 1, "en": "SHE LEFT."}]}]
+    rasc = {"capitulos": [{"capitulo": "5", "itens": [{"id": 0, "texto": "OBRIGADO.", "estilo": "n"},
+                                                      {"id": 1, "texto": "ELA SAIU.", "estilo": "n"}]}],
+            "glossario": [], "resumo": ""}
+    _iar._gerar_json = lambda prompt, imagens=None, validar=None: validar({"correcoes": [
+        {"capitulo": "5", "id": 0, "texto": "OBRIGADA.", "estilo": "n", "motivo": "quem fala é mulher"},
+        {"capitulo": "5", "id": 9, "texto": "???", "estilo": "n", "motivo": "id que não existe"}]})
+    out_r, corr = revisao.revisar_traducao("Obra", caps_t, rasc, "", "", "", [])
+    itens_r = {i["id"]: i["texto"] for i in out_r["capitulos"][0]["itens"]}
+    check(itens_r == {0: "OBRIGADA.", 1: "ELA SAIU."} and len(corr) == 1 and corr[0]["antes"] == "OBRIGADO.",
+          "tradução: aplica só a correção de fala que existe")
+    _iar._gerar_json = _falha
+    out_f, corr_f = revisao.revisar_traducao("Obra", caps_t, rasc, "", "", "", [])
+    check(corr_f == [] and out_f is rasc, "tradução: revisão falhou → fica o rascunho")
+    _iar.motor = lambda: "claude"
+    check(not revisao.disponivel(), "com o Claude escolhido no painel não revisa (não gasta o limite dele)")
+finally:
+    _iar._gerar_json, _iar.motor, revisao.REVISAR = _orig_rev
+
 print()
 if falhas:
     print(f"{len(falhas)} FALHA(S)")

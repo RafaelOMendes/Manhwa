@@ -269,7 +269,8 @@ def exemplos_da_scan(pasta: str, slug: str, passo=None) -> list:
         for cap in sorted(caps):
             if passo:
                 passo(f"aprendendo o estilo da scan BR (cap. {_num(cap)})")
-            exemplos += referencia.extrair(os.path.join(pasta, locais[cap]), slug, cap)
+            exemplos += referencia.extrair(os.path.join(pasta, locais[cap]), slug, cap,
+                                           obra=os.path.basename(pasta))
     except Exception as exc:  # sem exemplos a tradução segue (só com as regras do prompt)
         from error_logger import log_error
         log_error(exc, context="Tradução: exemplos da scan BR")

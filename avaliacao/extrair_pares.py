@@ -36,7 +36,7 @@ if __name__ == "__main__":
             if os.path.exists(arq):
                 continue
             try:
-                p = referencia.extrair(os.path.join(pasta, locais[c]), slug, c)
+                p = referencia.extrair(os.path.join(pasta, locais[c]), slug, c, revisar=False)  # brutos; revisar_pares.py revisa
                 json.dump(p, open(arq, "w", encoding="utf-8"), ensure_ascii=False, indent=0)
                 print(chave, f"{c:g}", len(p), flush=True)
             except Exception as e:
