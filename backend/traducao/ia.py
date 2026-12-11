@@ -101,12 +101,32 @@ def _rodar(args: list, pasta: str, entrada: str = None) -> dict:
     return out
 
 
+ARQ_MOTOR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "motor.json")
+
+
+def motor_escolhido() -> str:
+    """Escolha do painel: "claude" (termina mais rápido, gasta o limite do Claude) ou "auto"
+    (Gemini grátis, com as reservas). Guardada em traducao/motor.json."""
+    try:
+        with open(ARQ_MOTOR, encoding="utf-8") as f:
+            return json.load(f).get("motor", "auto")
+    except (OSError, ValueError):
+        return "auto"
+
+
+def escolher_motor(m: str) -> str:
+    m = "claude" if m == "claude" else "auto"
+    with open(ARQ_MOTOR, "w", encoding="utf-8") as f:
+        json.dump({"motor": m}, f)
+    return m
+
+
 def motor() -> str:
     """Quem traduz: "api" (Gemini, com Mistral e GPT de reserva — padrão quando há GEMINI_API_KEY
     ou OPENAI_API_KEY) ou "claude". TRADUCAO_IA=claude força o Claude."""
     from . import gemini_api, gpt_api, mistral_api
     forcado = os.environ.get("TRADUCAO_IA", "").lower()
-    if forcado == "claude":
+    if forcado == "claude" or motor_escolhido() == "claude":
         return "claude"
     return "api" if (gemini_api.configurado() or mistral_api.configurado() or gpt_api.configurado()) else "claude"
 
@@ -178,6 +198,9 @@ def _gerar_json(prompt: str, imagens: Optional[List[str]] = None, validar=None) 
 
 
 _GUIA = None
+# exemplos sob medida pra cada lote (traducao/exemplos_br.py); 0 = volta ao guia fixo inteiro
+BUSCA_EXEMPLOS = os.environ.get("TRADUCAO_BUSCA_EXEMPLOS", "1") != "0"
+GUIA_FIXO = int(os.environ.get("TRADUCAO_GUIA_FIXO", "12"))
 
 
 def guia_estilo() -> List[dict]:
@@ -305,15 +328,32 @@ def traduzir_lote(titulo: str, capitulos: List[dict], glossario: dict, resumo_an
                        "ELE/ELA; tratamento: VOCÊ/SENHOR/MESTRE), a emoção e a ação do quadro, se é pensamento, narração "
                        "ou fala, e o que está acontecendo — use isso pra escolher o sentido certo de frase ambígua e o tom.")
     guia = guia_estilo()
+    proprios, parecidos = list(exemplos or []), []
+    if BUSCA_EXEMPLOS:
+        # exemplos sob medida: frases das scans BR parecidas com as falas deste lote (e com os mesmos
+        # termos raros); os da própria obra têm prioridade. O guia fixo vira só uma amostra de tom.
+        from . import exemplos_br
+        achados = exemplos_br.buscar([f["en"] for c in capitulos for f in c["falas"]],
+                                     proprios=exemplos, obra=titulo)
+        vistos = {e["en"] for e in achados}
+        proprios = [e for e in achados if e["obra"] == titulo] + \
+            [e for e in (exemplos or [])[:GUIA_FIXO] if e["en"] not in vistos]
+        parecidos = [e for e in achados if e["obra"] != titulo]
+        guia = [e for e in guia[:GUIA_FIXO] if e["en"] not in vistos]
     if guia:
         contexto += ("Referência geral de estilo — como scans BR traduziram outras obras parecidas "
                      "(inglês → scan BR); siga esse tom e naturalidade:\n"
                      + "\n".join(f"- {e['en']} → {e['pt']}" for e in guia) + "\n")
+    if parecidos:
+        contexto += ("Frases PARECIDAS com as deste lote e como scans BR as traduziram (inglês → scan BR "
+                     "[obra]) — use como modelo de construção, vocabulário e termos (ex.: tratamentos, "
+                     "xingamentos, técnicas), adaptando ao contexto desta cena:\n"
+                     + "\n".join(f"- {e['en']} → {e['pt']} [{e['obra']}]" for e in parecidos) + "\n")
     exemplos_txt = ""
-    if exemplos:
+    if proprios:
         exemplos_txt = ("\nExemplos de como a scan BR desta obra traduziu (inglês → tradução da scan); "
                         "copie o estilo, os nomes e os termos:\n"
-                        + "\n".join(f"- {e['en']} → {e['pt']}" for e in exemplos) + "\n")
+                        + "\n".join(f"- {e['en']} → {e['pt']}" for e in proprios) + "\n")
     prompt = PROMPT_LOTE.format(titulo=titulo, contexto=contexto, exemplos=exemplos_txt, n=len(capitulos),
                                 folhas=folhas_txt, falas="\n".join(blocos_txt))
     if gemini:
@@ -342,9 +382,16 @@ RESPONDA SÓ COM UM JSON (sem texto antes ou depois, sem markdown), exatamente n
 
 def _validar_lote(out: dict) -> dict:
     caps = []
-    for c in out.get("capitulos") or []:
+    lista = out.get("capitulos") or []
+    if isinstance(lista, dict):
+        lista = [lista]
+    for c in lista:
+        if not isinstance(c, dict):
+            continue
         itens = []
         for it in c.get("itens") or []:
+            if not isinstance(it, dict):
+                continue
             try:
                 itens.append({"id": int(it["id"]), "texto": str(it.get("texto") or ""),
                               "estilo": it.get("estilo") if it.get("estilo") in ("n", "s", "g", "x") else "n"})

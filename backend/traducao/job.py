@@ -149,6 +149,17 @@ def iniciar(session_maker, download_dir_de: Callable[[str], str], ids: Optional[
 MSG_PARADO = "Parada à mão (POST /api/traducao/parar)."
 
 
+def trocar_motor(m: str, session_maker, download_dir_de) -> str:
+    """Painel: "claude" pra terminar mais rápido ou "auto" (Gemini grátis). Se a fila estava
+    esperando o limite do Gemini, volta na hora com o Claude."""
+    m = ia.escolher_motor(m)
+    ESTADO["motor"] = m
+    if m == "claude" and not (_tarefa is not None and not _tarefa.done()) and \
+            (ESTADO.get("fase") == "aguardando_limite" or _ler_pendente()):
+        iniciar(session_maker, download_dir_de)
+    return m
+
+
 def parar() -> bool:
     """Para a fila (termina o lote que já está no Claude e não pega outro) e desliga a
     retomada automática. Volta com /api/traducao/iniciar ou no próximo Sincronizar."""

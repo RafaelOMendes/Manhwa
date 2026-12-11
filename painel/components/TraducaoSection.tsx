@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { Languages, Loader2 } from 'lucide-react'
+import { Languages, Loader2, Zap, Leaf } from 'lucide-react'
 import { api } from '@/lib/api'
 
 /** Tradução automática Asura → PT-BR (roda no fim do Sincronizar). */
@@ -9,7 +9,26 @@ export default function TraducaoSection() {
     const [estado, setEstado] = useState<any>(null)
     const [erro, setErro] = useState<string | null>(null)
 
-    const carregar = () => api('/api/traducao/status').then(setEstado).catch(e => setErro(e.message))
+    const [motor, setMotor] = useState<{ motor: string; usando: string } | null>(null)
+    const [trocando, setTrocando] = useState(false)
+
+    const carregar = () => {
+        api('/api/traducao/status').then(setEstado).catch(e => setErro(e.message))
+        api<{ motor: string; usando: string }>('/api/traducao/motor').then(setMotor).catch(() => {})
+    }
+
+    const trocarMotor = async (m: 'claude' | 'auto') => {
+        setErro(null)
+        setTrocando(true)
+        try {
+            await api('/api/traducao/motor', { method: 'POST', body: { motor: m } })
+            carregar()
+        } catch (e: any) {
+            setErro(e.message)
+        } finally {
+            setTrocando(false)
+        }
+    }
 
     useEffect(() => {
         carregar()
@@ -34,13 +53,32 @@ export default function TraducaoSection() {
                 <h2 className="font-semibold text-lg">Tradução automática (Asura)</h2>
                 <p className="text-xs text-gray-400">
                     Manhwas com download ligado e sem capítulo novo no Telegram há mais de 30 dias (ou com &quot;forçar Asura&quot;
-                    na edição): baixa o capítulo em inglês da Asura, traduz com o Claude e diagrama no padrão da Verdinha.
+                    na edição): baixa o capítulo em inglês da Asura, traduz com IA (Gemini grátis por padrão) e diagrama no padrão da Verdinha.
                     O Telegram tem preferência e substitui quando postar.
                 </p>
             </div>
-            <button className="btn-blue" disabled={rodando} onClick={iniciar}>
-                {rodando ? <Loader2 size={16} className="animate-spin" /> : <Languages size={16} />} Traduzir agora
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+                <button className="btn-blue" disabled={rodando} onClick={iniciar}>
+                    {rodando ? <Loader2 size={16} className="animate-spin" /> : <Languages size={16} />} Traduzir agora
+                </button>
+                {motor?.motor === 'claude' ? (
+                    <button className="btn-blue" disabled={trocando} onClick={() => trocarMotor('auto')}
+                        title="Volta pro Gemini grátis (cerca de 20 capítulos por dia)">
+                        {trocando ? <Loader2 size={16} className="animate-spin" /> : <Leaf size={16} />} Voltar pro Gemini (grátis)
+                    </button>
+                ) : (
+                    <button className="btn-blue" disabled={trocando} onClick={() => trocarMotor('claude')}
+                        title="Traduz com o Claude da sua assinatura: termina mais rápido, mas gasta o limite do Claude">
+                        {trocando ? <Loader2 size={16} className="animate-spin" /> : <Zap size={16} />} Mandar pro Claude (mais rápido)
+                    </button>
+                )}
+            </div>
+            {motor && (
+                <p className="text-xs text-gray-400">
+                    Motor: <b className="text-gray-200">{motor.motor === 'claude' ? 'Claude (gasta o limite da assinatura)' : 'Gemini grátis'}</b>
+                    {motor.motor === 'claude' && ' — vale pra fila inteira até você voltar pro Gemini.'}
+                </p>
+            )}
             {erro && <p className="text-sm text-red-400">{erro}</p>}
             {estado && (estado.rodando || estado.mensagem) && (
                 <div className="text-sm space-y-2">

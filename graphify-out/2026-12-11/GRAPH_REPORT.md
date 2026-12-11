@@ -1,7 +1,7 @@
 # Graph Report - Manhwa  (2026-12-11)
 
 ## Corpus Check
-- 153 files · ~147,737 words
+- 153 files · ~147,763 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 22 file(s) not represented in the graph (top: (none) 5, .bat 5, .ttf 4)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `6a6f0ff1`
+- Built from commit: `bcca5cf2`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -465,5 +465,5 @@ _Questions this graph is uniquely positioned to answer:_
   _High betweenness centrality (0.012) - this node is a cross-community bridge._
 - **Should `saude.py` be split into smaller, more focused modules?**
   _Cohesion score 0.06386946386946386 - nodes in this community are weakly interconnected._
-- **Why does `handle_doing()` connect `watcher.py` to `claude_prompt.py`, `state.py`?**
+- **Why does `react-native` connect `theme.ts` to `dependencies`, `background-download.ts`, `cache.ts`, `downloads.tsx`, `src/components/CbzReader.tsx`, `mobile/package.json`?**
   _High betweenness centrality (0.008) - this node is a cross-community bridge._

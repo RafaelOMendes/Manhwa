@@ -227,6 +227,30 @@ try:
 finally:
     shutil.rmtree(_tmpp, ignore_errors=True)
 
+print("exemplos parecidos e botão do Claude")
+from traducao import exemplos_br
+_base = [{"en": "YOU BASTARD!", "pt": "SEU DESGRAÇADO!", "obra": "A"},
+         {"en": "YOUNG MASTER, ARE YOU HURT?", "pt": "JOVEM MESTRE, O SENHOR SE FERIU?", "obra": "A"},
+         {"en": "THE WEATHER IS NICE TODAY.", "pt": "O DIA TÁ BONITO HOJE.", "obra": "B"},
+         {"en": "I WILL USE THE HEAVENLY DEMON DIVINE ART.", "pt": "VOU USAR A ARTE DIVINA DO DEMÔNIO CELESTIAL.", "obra": "B"}]
+_ach = exemplos_br.buscar(["YOU BASTARDS!!", "YOUNG MASTER! ARE YOU OKAY?"], base=_base)
+check([e["en"] for e in _ach][:2] == ["YOU BASTARD!", "YOUNG MASTER, ARE YOU HURT?"] and
+      all(e["en"] != "THE WEATHER IS NICE TODAY." for e in _ach), "busca as frases parecidas (e não as outras)")
+_ach = exemplos_br.buscar(["HE MASTERED THE DIVINE ART OF THE HEAVENLY DEMON."], base=_base)
+check(any("DEMÔNIO CELESTIAL" in e["pt"] for e in _ach), "termo raro puxa o exemplo com o termo da scan")
+_ach = exemplos_br.buscar(["YOU BASTARD!"], base=_base, proprios=[{"en": "YOU BASTARD!", "pt": "SEU MALDITO!"}], obra="X")
+check(_ach[0]["pt"] == "SEU MALDITO!", "exemplo da própria obra tem prioridade")
+_arq_motor = _ia.ARQ_MOTOR
+_ia.ARQ_MOTOR = os.path.join(tempfile.mkdtemp(), "motor.json")
+try:
+    check(_ia.motor_escolhido() == "auto", "padrão: Gemini")
+    _ia.escolher_motor("claude")
+    check(_ia.motor() == "claude", "botão: manda pro Claude")
+    _ia.escolher_motor("auto")
+    check(_ia.motor_escolhido() == "auto", "botão: volta pro Gemini")
+finally:
+    _ia.ARQ_MOTOR = _arq_motor
+
 print("marca d'água e créditos")
 from traducao import creditos
 _tmpc = tempfile.mkdtemp()

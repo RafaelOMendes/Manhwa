@@ -1460,6 +1460,22 @@ async def traducao_iniciar(req: TraducaoIniciar):
     return {"success": True, "message": "Tradução iniciada.", "estado": traducao_job.ESTADO}
 
 
+class TraducaoMotor(BaseModel):
+    motor: str  # "claude" | "auto"
+
+
+@app.get("/api/traducao/motor")
+def traducao_motor():
+    from traducao import ia as _ia
+    return {"motor": _ia.motor_escolhido(), "usando": _ia.motor()}
+
+
+@app.post("/api/traducao/motor")
+def traducao_motor_trocar(req: TraducaoMotor):
+    m = traducao_job.trocar_motor(req.motor, async_session_maker, _pasta_para_traducao)
+    return {"success": True, "motor": m, "estado": traducao_job.ESTADO}
+
+
 @app.post("/api/traducao/parar")
 def traducao_parar():
     parou = traducao_job.parar()
