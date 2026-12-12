@@ -1,9 +1,9 @@
 # Graph Report - backend  (2026-12-12)
 
 ## Corpus Check
-- 67 files · ~110,589 words
+- 66 files · ~104,500 words
 - Verdict: corpus is large enough that graph structure adds value.
-- Unclassified: 9 file(s) not represented in the graph (top: .ttf 4, .gz 3, (none) 1)
+- Unclassified: 8 file(s) not represented in the graph (top: .ttf 4, .gz 3, (none) 1)
 
 ## Summary
 - 1085 nodes · 2852 edges · 47 communities (44 shown, 3 thin omitted)
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `6e796629`
+- Built from commit: `04aef301`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -276,7 +276,7 @@ Nodes (6): apagar(), check(), existe(), ler(), novo(), rodar()
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `Manhwa` connect `Manhwa` to `saude.py`, `test_reabrir_completo.py`, `title_utils.py`, `main.py`, `TelegramManhwaScraper`, `delete_manhwa`, `database.py`, `test_review_all_partial.py`, `test_timestamp_sync.py`, `job.py`, `test_delete_ignora_import.py`, `test_telegram_import.py`, `rodar`, `tempfile`, `update_scroll`, `ChapterProgress`, `is_connection_closed_error`, `download_all_manhwas`?**
-  _High betweenness centrality (0.057) - this node is a cross-community bridge._
+  _High betweenness centrality (0.058) - this node is a cross-community bridge._
 - **Are the 40 inferred relationships involving `Manhwa` (e.g. with `carregar_amostra()` and `run()`) actually correct?**
   _`Manhwa` has 40 INFERRED edges - model-reasoned connections that need verification._
 - **Should `saude.py` be split into smaller, more focused modules?**
@@ -285,7 +285,7 @@ _Questions this graph is uniquely positioned to answer:_
   _High betweenness centrality (0.024) - this node is a cross-community bridge._
 - **Should `calibracao.py` be split into smaller, more focused modules?**
   _Cohesion score 0.07667900581702802 - nodes in this community are weakly interconnected._
+- **Why does `log_error()` connect `pipeline.py` to `saude.py`, `main.py`, `job.py`, `test_review_all_partial.py`, `os`, `test_telegram_import.py`, `unhandled_exception_handler`, `rodar`, `download_all_manhwas`?**
+  _High betweenness centrality (0.023) - this node is a cross-community bridge._
 - **Should `gemini_web.py` be split into smaller, more focused modules?**
   _Cohesion score 0.07123034227567067 - nodes in this community are weakly interconnected._
-- **Should `title_utils.py` be split into smaller, more focused modules?**
-  _Cohesion score 0.08383838383838384 - nodes in this community are weakly interconnected._

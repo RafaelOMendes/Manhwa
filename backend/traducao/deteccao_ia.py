@@ -16,6 +16,7 @@ from . import ocr
 
 FATIA = 1600       # altura de cada pedaço lido pelo RapidOCR
 SOBRA = 250        # sobreposição entre pedaços (linha cortada no meio)
+VAO = 70          # distância mínima do corte de página até um texto
 PAGINA_IA = 3600   # altura de cada "página" mandada pra IA (sem linha nenhuma: não manda)
 
 
@@ -116,10 +117,15 @@ def _agrupar_ia(Q: np.ndarray, linhas: List[dict], tmp: str, prefixo: str, regra
     k = 0
     while a < H:
         b = min(H, a + PAGINA_IA)
-        # não corta linha no meio
-        for l in linhas:
-            if l["y0"] < b < l["y1"]:
-                b = l["y1"] + 4
+        # corta num vão sem texto (≥ VAO px longe de qualquer linha), senão um balão de várias linhas
+        # fica metade em cada página e vira duas falas
+        if b < H:
+            for _ in range(200):
+                perto = [l for l in linhas if l["y0"] - VAO < b < l["y1"] + VAO]
+                if not perto:
+                    break
+                b = max(l["y1"] for l in perto) + VAO
+            b = min(H, b)
         idx = [i for i, l in enumerate(linhas) if l["y0"] >= a and l["y1"] <= b]
         pag = np.ascontiguousarray(Q[a:b]).copy()
         local = {}

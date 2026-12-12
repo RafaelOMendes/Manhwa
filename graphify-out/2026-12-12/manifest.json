@@ -30,9 +30,9 @@
     "semantic_hash": "7ef9f5edc693e896e11c7238d0f973ce"
   },
   "backend/main.py": {
-    "mtime": 1797043484.1453214,
-    "seen": 1797043527.38794,
-    "ast_hash": "a0ee1805df2f11bf5e08f589afe3edc8",
+    "mtime": 1797043542.0800376,
+    "seen": 1797045424.043333,
+    "ast_hash": "f672ea2cca42d500ec1b6a3be5a06766",
     "semantic_hash": ""
   },
   "backend/models.py": {
@@ -918,9 +918,9 @@
     "semantic_hash": ""
   },
   "backend/test_traducao.py": {
-    "mtime": 1797035298.342775,
-    "seen": 1797038724.4394267,
-    "ast_hash": "7805be037e18c045e940219458a2e834",
+    "mtime": 1797043726.270079,
+    "seen": 1797045424.043333,
+    "ast_hash": "f7c4aef20ce244b5e52b8551d7fcc128",
     "semantic_hash": ""
   },
   "backend/traducao/__init__.py": {
@@ -960,9 +960,9 @@
     "semantic_hash": ""
   },
   "backend/traducao/pipeline.py": {
-    "mtime": 1797043416.6553621,
-    "seen": 1797043527.38794,
-    "ast_hash": "5ef5b1de5ce99e7ca094aa52443c0701",
+    "mtime": 1797043542.076709,
+    "seen": 1797045424.043333,
+    "ast_hash": "0d2fe8174ccf5a9f14ed7454847b216a",
     "semantic_hash": ""
   },
   "painel/components/TraducaoSection.tsx": {
@@ -1140,9 +1140,9 @@
     "semantic_hash": ""
   },
   "backend/traducao/calibracao.py": {
-    "mtime": 1797043416.6564043,
-    "seen": 1797043527.38794,
-    "ast_hash": "855b2f264e270d82e51ae23b93e252de",
+    "mtime": 1797045391.1479638,
+    "seen": 1797045424.043333,
+    "ast_hash": "72a463a9c556907472d56f8128a62a3b",
     "semantic_hash": ""
   },
   "backend/traducao/deteccao_ia.py": {
@@ -1155,6 +1155,1170 @@
     "mtime": 1797043463.486544,
     "seen": 1797043527.38794,
     "ast_hash": "42766f24a5ffe5a24d243e976c81adf7",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/sessao.json": {
+    "mtime": 1797045169.0329728,
+    "seen": 1797045424.043333,
+    "ast_hash": "3c2f583c6d0b77c78934f88f236e6299",
+    "semantic_hash": ""
+  },
+  "painel/app/calibrar/page.tsx": {
+    "mtime": 1797043643.9205842,
+    "seen": 1797045424.043333,
+    "ast_hash": "9a1e8d627161df58a69daa445e161bc5",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/c1_00.jpg": {
+    "mtime": 1797045166.7294335,
+    "seen": 1797045424.043333,
+    "ast_hash": "8a15ac081ae91b06452ba372937c8879",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/c1_01.jpg": {
+    "mtime": 1797045166.739621,
+    "seen": 1797045424.043333,
+    "ast_hash": "4d5d63cb082fb52e2c45e2b4113413fd",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/c1_pag000.jpg": {
+    "mtime": 1797045166.8900962,
+    "seen": 1797045424.043333,
+    "ast_hash": "0487ab873193288bbfdc7f551831e8e7",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/c1_pag001.jpg": {
+    "mtime": 1797045166.894601,
+    "seen": 1797045424.043333,
+    "ast_hash": "7be64157d5b19e9ca81d3aeb4bb9e1db",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/c1_pag002.jpg": {
+    "mtime": 1797045166.9005356,
+    "seen": 1797045424.043333,
+    "ast_hash": "ee5781c65621514fba50d2bed643bf8d",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/c1_pag003.jpg": {
+    "mtime": 1797045166.9055698,
+    "seen": 1797045424.043333,
+    "ast_hash": "025bcc1c676e3a725bcd498ac6c32190",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/c1_pag004.jpg": {
+    "mtime": 1797045166.9115255,
+    "seen": 1797045424.043333,
+    "ast_hash": "ce5421c6ffc75509bdc0536ad33f0aa6",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/c1_pag005.jpg": {
+    "mtime": 1797045166.9185412,
+    "seen": 1797045424.043333,
+    "ast_hash": "396a1df201e38f89fd38d657be67d6b2",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/c1_pag006.jpg": {
+    "mtime": 1797045166.925047,
+    "seen": 1797045424.043333,
+    "ast_hash": "ad00bbb164c99bf85e3f4d786b48d39e",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/c1_pag007.jpg": {
+    "mtime": 1797045166.9321306,
+    "seen": 1797045424.043333,
+    "ast_hash": "5830e155ea5366478d9e7de94ae4e215",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/c1_pag008.jpg": {
+    "mtime": 1797045166.9371662,
+    "seen": 1797045424.043333,
+    "ast_hash": "5519098aefbe936ada749bb42dede883",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/c1_pag009.jpg": {
+    "mtime": 1797045166.9431665,
+    "seen": 1797045424.043333,
+    "ast_hash": "14cb6751e68d2ef220c84c4aa8987088",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/c1_pag010.jpg": {
+    "mtime": 1797045166.9500072,
+    "seen": 1797045424.043333,
+    "ast_hash": "cab5df141fe7e6c168ad2e3fbd5adc59",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/c1_pag011.jpg": {
+    "mtime": 1797045166.957555,
+    "seen": 1797045424.043333,
+    "ast_hash": "64ee6893cb543f03d4a96239f47fe743",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/c1_pag012.jpg": {
+    "mtime": 1797045166.963068,
+    "seen": 1797045424.043333,
+    "ast_hash": "5128bf8d4f924f013a82eb90a389431f",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/c1_pag013.jpg": {
+    "mtime": 1797045166.9711711,
+    "seen": 1797045424.043333,
+    "ast_hash": "b10e4e922c4123d29d74b8e0d48f3eb9",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/c1_pag014.jpg": {
+    "mtime": 1797045166.9762044,
+    "seen": 1797045424.043333,
+    "ast_hash": "7a72af9b6cbd6edd2d3e0d5a22147f41",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/c1_pag015.jpg": {
+    "mtime": 1797045166.9806662,
+    "seen": 1797045424.043333,
+    "ast_hash": "4842482b125cccd58b7083a396d5921e",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/c1_pag016.jpg": {
+    "mtime": 1797045166.9881752,
+    "seen": 1797045424.043333,
+    "ast_hash": "a58267d90ee00f211f346b4335e71ad3",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/c1_pag017.jpg": {
+    "mtime": 1797045166.9931743,
+    "seen": 1797045424.043333,
+    "ast_hash": "5f624734ab3ec701b04928badfe8d7a7",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/c1_pag018.jpg": {
+    "mtime": 1797045166.9999897,
+    "seen": 1797045424.043333,
+    "ast_hash": "eee0fc5f1cba1a59a097cfe752ab675a",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/c1_pag019.jpg": {
+    "mtime": 1797045167.005511,
+    "seen": 1797045424.043333,
+    "ast_hash": "a4c57ca94100607b0e35a02fa8843121",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/c1_pag020.jpg": {
+    "mtime": 1797045167.0130699,
+    "seen": 1797045424.043333,
+    "ast_hash": "8641d895276061dcca5083293ddebad8",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/c1_pag021.jpg": {
+    "mtime": 1797045167.019095,
+    "seen": 1797045424.043333,
+    "ast_hash": "01e06672073dcfaff4ece54311a638de",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/c1_pag022.jpg": {
+    "mtime": 1797045167.0245996,
+    "seen": 1797045424.043333,
+    "ast_hash": "35ba1713b7ba816f2547bbe5a7261d04",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/c1_pag023.jpg": {
+    "mtime": 1797045167.0319328,
+    "seen": 1797045424.043333,
+    "ast_hash": "f0acde2b5b8620122b65af1501b132ab",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/c1_pag024.jpg": {
+    "mtime": 1797045167.0375602,
+    "seen": 1797045424.043333,
+    "ast_hash": "8b66db58b7fd39b548be80700a288d96",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/c1_pag025.jpg": {
+    "mtime": 1797045167.0435615,
+    "seen": 1797045424.043333,
+    "ast_hash": "4403af81bd127914054cb4d646645e51",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/c1_pag026.jpg": {
+    "mtime": 1797045167.049628,
+    "seen": 1797045424.043333,
+    "ast_hash": "da6d7c1df3c2240a71c6ca5c2e0b97c9",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/c1_pag027.jpg": {
+    "mtime": 1797045167.0561404,
+    "seen": 1797045424.043333,
+    "ast_hash": "c264ecbe449bd86d894c27cc178c5a83",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/c1_pag028.jpg": {
+    "mtime": 1797045167.0621405,
+    "seen": 1797045424.043333,
+    "ast_hash": "a4a2cdb8396f160f4a411142e2888a1d",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/c1_pag029.jpg": {
+    "mtime": 1797045167.069494,
+    "seen": 1797045424.043333,
+    "ast_hash": "628017c86168c7aa3b0a657164e17750",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/c1_pag030.jpg": {
+    "mtime": 1797045167.0765193,
+    "seen": 1797045424.043333,
+    "ast_hash": "0ae0e3530d1a265d44567758bdfbdb6e",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/c1_pag031.jpg": {
+    "mtime": 1797045167.0825195,
+    "seen": 1797045424.043333,
+    "ast_hash": "512df8e84affc85857e7e9c65173ad26",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/c1_pag032.jpg": {
+    "mtime": 1797045167.090543,
+    "seen": 1797045424.043333,
+    "ast_hash": "71554330e16623728bcd3e938f1b86e1",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/c1_pag033.jpg": {
+    "mtime": 1797045167.0956066,
+    "seen": 1797045424.043333,
+    "ast_hash": "093b53b9f553b34e63b951015dcba5a9",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/c1_pag034.jpg": {
+    "mtime": 1797045167.1061664,
+    "seen": 1797045424.043333,
+    "ast_hash": "6ebb79fde9b8b1c3870eac7158d2b514",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/c1_pag035.jpg": {
+    "mtime": 1797045167.1131663,
+    "seen": 1797045424.043333,
+    "ast_hash": "e629999285176f97d5665ee6156bd373",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/c1_pag036.jpg": {
+    "mtime": 1797045167.119202,
+    "seen": 1797045424.043333,
+    "ast_hash": "bbb621f4391e3bce769bc3ecb7fbfa61",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/c1_pag037.jpg": {
+    "mtime": 1797045167.126272,
+    "seen": 1797045424.043333,
+    "ast_hash": "83c26f002606238d24f86405c38c8dd7",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/c1_pag038.jpg": {
+    "mtime": 1797045167.132296,
+    "seen": 1797045424.043333,
+    "ast_hash": "e1f15975a0a365bf6df03c43021f0803",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/c1_pag039.jpg": {
+    "mtime": 1797045167.138319,
+    "seen": 1797045424.043333,
+    "ast_hash": "fd72ada0cf1fbb9134863a3d977c8312",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/c1_pag040.jpg": {
+    "mtime": 1797045167.1433177,
+    "seen": 1797045424.043333,
+    "ast_hash": "c4185674ed75fe8b0ea17d3e53f52798",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/c1_pag041.jpg": {
+    "mtime": 1797045167.1488867,
+    "seen": 1797045424.043333,
+    "ast_hash": "ff7ccefd7a3871e0aff140b142d91798",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/c1_pag042.jpg": {
+    "mtime": 1797045167.1564758,
+    "seen": 1797045424.043333,
+    "ast_hash": "5d8ca24cf425fd908d69ad2ff24ca9fa",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/c1_pag043.jpg": {
+    "mtime": 1797045167.1625733,
+    "seen": 1797045424.043333,
+    "ast_hash": "b52de23230db687deeb5bb0207dee1b9",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/c1_pag044.jpg": {
+    "mtime": 1797045167.1675937,
+    "seen": 1797045424.043333,
+    "ast_hash": "06f4e8e2cf3da22129482f7f85680b17",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/c1_pag045.jpg": {
+    "mtime": 1797045167.1745925,
+    "seen": 1797045424.043333,
+    "ast_hash": "4f85843b8bcfc1eadf99bb9528372ae1",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/c1_pag046.jpg": {
+    "mtime": 1797045167.1816177,
+    "seen": 1797045424.043333,
+    "ast_hash": "3710abdf560c99074beeb4e3e91bae01",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/c1_pag047.jpg": {
+    "mtime": 1797045167.1881247,
+    "seen": 1797045424.043333,
+    "ast_hash": "4097254fbfb098a313c08175d22930b6",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/c1_pag048.jpg": {
+    "mtime": 1797045167.195151,
+    "seen": 1797045424.043333,
+    "ast_hash": "8d4b93b82ef944b25729d1ec6972aa33",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/c1_pag049.jpg": {
+    "mtime": 1797045167.2020025,
+    "seen": 1797045424.043333,
+    "ast_hash": "da85eb60601e1166033ebbb7fa706ddb",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/c1_pag050.jpg": {
+    "mtime": 1797045167.208022,
+    "seen": 1797045424.043333,
+    "ast_hash": "3b26d9d6220adf8409791159262b3530",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/c1_pag051.jpg": {
+    "mtime": 1797045167.2130225,
+    "seen": 1797045424.043333,
+    "ast_hash": "5e75c9464b5dcc272833bdcf69c03dc0",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/c1_pag052.jpg": {
+    "mtime": 1797045167.2205632,
+    "seen": 1797045424.043333,
+    "ast_hash": "4b70973264fde7ba27ace00c60912f36",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/c1_pag053.jpg": {
+    "mtime": 1797045167.2263198,
+    "seen": 1797045424.043333,
+    "ast_hash": "fec7e57648359e09b8aad0234bcd031d",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/c1_pag054.jpg": {
+    "mtime": 1797045167.2321703,
+    "seen": 1797045424.043333,
+    "ast_hash": "3d90ffccfa3e6284563de58257813cf4",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/c1_pag055.jpg": {
+    "mtime": 1797045167.2382436,
+    "seen": 1797045424.043333,
+    "ast_hash": "5bdbfd681ff5c1e4f46fb915415eb3c9",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/c1_pag056.jpg": {
+    "mtime": 1797045167.2442434,
+    "seen": 1797045424.043333,
+    "ast_hash": "8bdafbcf60b133af4a66d4f97d5bc343",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/c1_pag057.jpg": {
+    "mtime": 1797045167.2487948,
+    "seen": 1797045424.043333,
+    "ast_hash": "a51fbe8be99093f638b2979ddc5bca61",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/c1_pag058.jpg": {
+    "mtime": 1797045167.2563517,
+    "seen": 1797045424.043333,
+    "ast_hash": "535293c6842bbeeeec49d72cfc76bd15",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/c1_pag059.jpg": {
+    "mtime": 1797045167.2620132,
+    "seen": 1797045424.043333,
+    "ast_hash": "8f579e838801da6d4cf3362d933f2fd9",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/c1_pag060.jpg": {
+    "mtime": 1797045167.2680357,
+    "seen": 1797045424.043333,
+    "ast_hash": "3afe916b72bdea526593807e0ce2f48f",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/c1_pag061.jpg": {
+    "mtime": 1797045167.2745423,
+    "seen": 1797045424.043333,
+    "ast_hash": "a6ebf7f40e51732ac6a889c575d3d5b4",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/c1_pag062.jpg": {
+    "mtime": 1797045167.2816167,
+    "seen": 1797045424.043333,
+    "ast_hash": "75910f92ff31989acd5693c06a693d54",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/c1_pag063.jpg": {
+    "mtime": 1797045167.2881324,
+    "seen": 1797045424.043333,
+    "ast_hash": "4814b17cee87f0df45dd71c33b8dc20d",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/c1_pag064.jpg": {
+    "mtime": 1797045167.2946396,
+    "seen": 1797045424.043333,
+    "ast_hash": "7cfeb4dca4f31f286b698ca4afeabba7",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/c1_pag065.jpg": {
+    "mtime": 1797045167.302682,
+    "seen": 1797045424.043333,
+    "ast_hash": "5038e31357022fbf5a59017b9ecbbd43",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/c1_pag066.jpg": {
+    "mtime": 1797045167.3082047,
+    "seen": 1797045424.043333,
+    "ast_hash": "f0e43fff621b369d7f5486d1212e2e31",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/c1_pag067.jpg": {
+    "mtime": 1797045167.3152385,
+    "seen": 1797045424.043333,
+    "ast_hash": "2cace9d59e394d12be7a57bc4d50bea2",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/c1_pag068.jpg": {
+    "mtime": 1797045167.321255,
+    "seen": 1797045424.043333,
+    "ast_hash": "6614c43c69b1744a483e9d06cb72ecea",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/c1_pag069.jpg": {
+    "mtime": 1797045167.327729,
+    "seen": 1797045424.043333,
+    "ast_hash": "f6085446bd3eed180f87e53b3e48589a",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/c1_pag070.jpg": {
+    "mtime": 1797045167.3337512,
+    "seen": 1797045424.043333,
+    "ast_hash": "748b95b426dc56654959f2de8c0e41f5",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/c1_pag071.jpg": {
+    "mtime": 1797045167.3402855,
+    "seen": 1797045424.043333,
+    "ast_hash": "c497c6f8e8e5acccdc74310f90aa81c4",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/c1_pag072.jpg": {
+    "mtime": 1797045167.3463614,
+    "seen": 1797045424.043333,
+    "ast_hash": "09b80007ce6400dc5bb1a770e97359e5",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/c1_pag073.jpg": {
+    "mtime": 1797045167.3515944,
+    "seen": 1797045424.043333,
+    "ast_hash": "1247b2fa5f1a519bf8ebea2f0da6b4d2",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/c1_pag074.jpg": {
+    "mtime": 1797045167.3571045,
+    "seen": 1797045424.043333,
+    "ast_hash": "eedf6ab954f5db74b2c0af3e4bb07562",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/c1_pag075.jpg": {
+    "mtime": 1797045167.363104,
+    "seen": 1797045424.043333,
+    "ast_hash": "d6e00b99f7c716990bee641f1f4c4a3a",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/c1_pag076.jpg": {
+    "mtime": 1797045167.3691463,
+    "seen": 1797045424.043333,
+    "ast_hash": "9c2c4e7a0e4f6320429199f303e470ee",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/c1_pag077.jpg": {
+    "mtime": 1797045167.3751962,
+    "seen": 1797045424.043333,
+    "ast_hash": "d6051b94d0d7d7e776e7322ec406d936",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/c1_pag078.jpg": {
+    "mtime": 1797045167.3786492,
+    "seen": 1797045424.043333,
+    "ast_hash": "48c6751d0137c439f9d0d75846527355",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_000.jpg": {
+    "mtime": 1797045168.5096958,
+    "seen": 1797045424.043333,
+    "ast_hash": "fe8439e28fc1ba3bffd9eca64052a766",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_001.jpg": {
+    "mtime": 1797045168.5129395,
+    "seen": 1797045424.043333,
+    "ast_hash": "78ce250068e5cd13433406ebb4fb1f71",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_002.jpg": {
+    "mtime": 1797045168.5188146,
+    "seen": 1797045424.043333,
+    "ast_hash": "6ee635f1ddfc4de71eb43f5fb32df351",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_003.jpg": {
+    "mtime": 1797045168.5228179,
+    "seen": 1797045424.043333,
+    "ast_hash": "55a57190cc5b411968c934521a7296a6",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_004.jpg": {
+    "mtime": 1797045168.5278385,
+    "seen": 1797045424.043333,
+    "ast_hash": "8366a579e560507ff8593b66e57c0525",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_005.jpg": {
+    "mtime": 1797045168.5323532,
+    "seen": 1797045424.043333,
+    "ast_hash": "45099623d07ec312d773d5ed660f4bce",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_006.jpg": {
+    "mtime": 1797045168.535452,
+    "seen": 1797045424.043333,
+    "ast_hash": "a1cc51c4a3e1019bd66ef30cd3591f41",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_007.jpg": {
+    "mtime": 1797045168.5414999,
+    "seen": 1797045424.043333,
+    "ast_hash": "40bf5c3db41da5f60fa4ac9c7672abf4",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_008.jpg": {
+    "mtime": 1797045168.5475554,
+    "seen": 1797045424.043333,
+    "ast_hash": "7ebbaba8414c575a96bc57bac49a51a1",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_009.jpg": {
+    "mtime": 1797045168.5510793,
+    "seen": 1797045424.043333,
+    "ast_hash": "7a14f6bda60ea6a2aa9a90651c68666e",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_010.jpg": {
+    "mtime": 1797045168.5551124,
+    "seen": 1797045424.043333,
+    "ast_hash": "34114aae1a34aed3ca670df693952d44",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_011.jpg": {
+    "mtime": 1797045168.560118,
+    "seen": 1797045424.043333,
+    "ast_hash": "ce6ec3a3b6f756221c9b8455e104c16d",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_012.jpg": {
+    "mtime": 1797045168.5631175,
+    "seen": 1797045424.043333,
+    "ast_hash": "d41beb03b88c2b4ecf62d095a8a62ff6",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_013.jpg": {
+    "mtime": 1797045168.5681553,
+    "seen": 1797045424.043333,
+    "ast_hash": "3b81ddf675a2e5f4e3ee361da89af0eb",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_014.jpg": {
+    "mtime": 1797045168.5729613,
+    "seen": 1797045424.043333,
+    "ast_hash": "0ef1a8301bafc47d695e648ce127090e",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_015.jpg": {
+    "mtime": 1797045168.5759802,
+    "seen": 1797045424.043333,
+    "ast_hash": "dacc6eefe5c5fc8f0205a8dd32b37250",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_016.jpg": {
+    "mtime": 1797045168.5814545,
+    "seen": 1797045424.043333,
+    "ast_hash": "c93b1d379c73e23640d11a530b4717ed",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_017.jpg": {
+    "mtime": 1797045168.5874772,
+    "seen": 1797045424.043333,
+    "ast_hash": "ffd8bfb731f1aca2dea6403977a989b7",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_018.jpg": {
+    "mtime": 1797045168.5934973,
+    "seen": 1797045424.043333,
+    "ast_hash": "0ec1f0f3a12054a9d7fd38472abc46a6",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_019.jpg": {
+    "mtime": 1797045168.5976155,
+    "seen": 1797045424.043333,
+    "ast_hash": "b88e9b72e1ec46172d0981ef618a819c",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_020.jpg": {
+    "mtime": 1797045168.603615,
+    "seen": 1797045424.043333,
+    "ast_hash": "1123b8677dec144c98f0ef7791c1b70b",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_021.jpg": {
+    "mtime": 1797045168.6081367,
+    "seen": 1797045424.043333,
+    "ast_hash": "7eadb5ff3a2cc85c2ea7d303139d28f6",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_022.jpg": {
+    "mtime": 1797045168.6111357,
+    "seen": 1797045424.043333,
+    "ast_hash": "32131c74200001a0438ac148bb09931e",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_023.jpg": {
+    "mtime": 1797045168.6151702,
+    "seen": 1797045424.043333,
+    "ast_hash": "f8b05fd81d98a55e0aec9c142629190d",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_024.jpg": {
+    "mtime": 1797045168.6206853,
+    "seen": 1797045424.043333,
+    "ast_hash": "58bc10ede806d962d737885c6c50cc40",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_025.jpg": {
+    "mtime": 1797045168.6261997,
+    "seen": 1797045424.043333,
+    "ast_hash": "6e99c15c001634c5fc4a05c658ef122d",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_026.jpg": {
+    "mtime": 1797045168.631221,
+    "seen": 1797045424.043333,
+    "ast_hash": "9767f652fe9d4c813a61861ef43531ec",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_027.jpg": {
+    "mtime": 1797045168.635253,
+    "seen": 1797045424.043333,
+    "ast_hash": "0823562c90e2671fa69742505649de16",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_028.jpg": {
+    "mtime": 1797045168.6392634,
+    "seen": 1797045424.043333,
+    "ast_hash": "5c8a08f0874a665f8cc9d5ba24d127e5",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_029.jpg": {
+    "mtime": 1797045168.642259,
+    "seen": 1797045424.043333,
+    "ast_hash": "178c7b24baeb4483d95ae36b32c34f00",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_030.jpg": {
+    "mtime": 1797045168.6462903,
+    "seen": 1797045424.043333,
+    "ast_hash": "03ccca776f5f19184a8e8bdc5cc4364d",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_031.jpg": {
+    "mtime": 1797045168.6518307,
+    "seen": 1797045424.043333,
+    "ast_hash": "b79ce476e00bb3822f6b772dbbac5b64",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_032.jpg": {
+    "mtime": 1797045168.656581,
+    "seen": 1797045424.043333,
+    "ast_hash": "dff084160feff09e3bd2a9e271c40288",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_033.jpg": {
+    "mtime": 1797045168.6615808,
+    "seen": 1797045424.043333,
+    "ast_hash": "16f6a576a4c37de28c324f849f86998b",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_034.jpg": {
+    "mtime": 1797045168.6655934,
+    "seen": 1797045424.043333,
+    "ast_hash": "3836b34ca938bc393d139624cfa5f30e",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_035.jpg": {
+    "mtime": 1797045168.6704435,
+    "seen": 1797045424.043333,
+    "ast_hash": "c72dc5baefa76779b259071d9b998b13",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_036.jpg": {
+    "mtime": 1797045168.6735098,
+    "seen": 1797045424.043333,
+    "ast_hash": "f404a37d3a93ea2c5dd13d7b627e8eb3",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_037.jpg": {
+    "mtime": 1797045168.6775656,
+    "seen": 1797045424.043333,
+    "ast_hash": "094ec18027b8d5b227403bdac94eac89",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_038.jpg": {
+    "mtime": 1797045168.6814752,
+    "seen": 1797045424.043333,
+    "ast_hash": "6798d8a1f157fc6262d72e550ec43632",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_039.jpg": {
+    "mtime": 1797045168.6844752,
+    "seen": 1797045424.043333,
+    "ast_hash": "7d5a7a7da4e6a6bd4dc5f54230cfe520",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_040.jpg": {
+    "mtime": 1797045168.6885147,
+    "seen": 1797045424.043333,
+    "ast_hash": "3d7f266b31eb59a1ba06a037e65858a1",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_041.jpg": {
+    "mtime": 1797045168.6935127,
+    "seen": 1797045424.043333,
+    "ast_hash": "b8ab447cbace4c9fe0ccb9b5a03bceaa",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_042.jpg": {
+    "mtime": 1797045168.697865,
+    "seen": 1797045424.043333,
+    "ast_hash": "6512b614c108585b0e6c1773b31a95f9",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_043.jpg": {
+    "mtime": 1797045168.7025435,
+    "seen": 1797045424.043333,
+    "ast_hash": "8c50a74c811f45d37e6144a8453ad240",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_044.jpg": {
+    "mtime": 1797045168.7085686,
+    "seen": 1797045424.043333,
+    "ast_hash": "6d11fe90faf352b2383df3509691fc06",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_045.jpg": {
+    "mtime": 1797045168.7129622,
+    "seen": 1797045424.043333,
+    "ast_hash": "62c2cde027b18515e5223b9e4d9710ea",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_046.jpg": {
+    "mtime": 1797045168.7185457,
+    "seen": 1797045424.043333,
+    "ast_hash": "3860a47deb6494506eb978133c378067",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_047.jpg": {
+    "mtime": 1797045168.7245476,
+    "seen": 1797045424.043333,
+    "ast_hash": "1b84eb002541fe86ccb703dec69c1060",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_048.jpg": {
+    "mtime": 1797045168.729494,
+    "seen": 1797045424.043333,
+    "ast_hash": "8955b3eeb79589d147f9cec967d36320",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_049.jpg": {
+    "mtime": 1797045168.7355669,
+    "seen": 1797045424.043333,
+    "ast_hash": "3475cef5956d787f5ce544c92abf573c",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_050.jpg": {
+    "mtime": 1797045168.7395732,
+    "seen": 1797045424.043333,
+    "ast_hash": "c0c2ecf39cee8e95ba8105d97f2bb770",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_051.jpg": {
+    "mtime": 1797045168.7425728,
+    "seen": 1797045424.043333,
+    "ast_hash": "e1755ac331eb34df6fbf96b41602652f",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_052.jpg": {
+    "mtime": 1797045168.7469969,
+    "seen": 1797045424.043333,
+    "ast_hash": "fdbd85fc5a1d3109f2b96f9c132dc84f",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_053.jpg": {
+    "mtime": 1797045168.751112,
+    "seen": 1797045424.043333,
+    "ast_hash": "b2d65742180aeacafec698dc6716455f",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_054.jpg": {
+    "mtime": 1797045168.7551544,
+    "seen": 1797045424.043333,
+    "ast_hash": "89f87f24e251023d6e36b445b6803a38",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_055.jpg": {
+    "mtime": 1797045168.7601624,
+    "seen": 1797045424.043333,
+    "ast_hash": "b8c129df7ab68c11dec14554450de25b",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_056.jpg": {
+    "mtime": 1797045168.76316,
+    "seen": 1797045424.043333,
+    "ast_hash": "4a0831b8f248accea9ca28d699e89e84",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_057.jpg": {
+    "mtime": 1797045168.76825,
+    "seen": 1797045424.043333,
+    "ast_hash": "65cab8bde5cf8a16e9a84894e3180d7d",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_058.jpg": {
+    "mtime": 1797045168.7717493,
+    "seen": 1797045424.043333,
+    "ast_hash": "c469d97f9615f3020f3b8ac83a16734e",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_059.jpg": {
+    "mtime": 1797045168.7752523,
+    "seen": 1797045424.043333,
+    "ast_hash": "c9eea5ca94304d4726f14645a775b2ee",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_060.jpg": {
+    "mtime": 1797045168.780115,
+    "seen": 1797045424.043333,
+    "ast_hash": "254d69f8d73fde25989390c6687be6b9",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_061.jpg": {
+    "mtime": 1797045168.78321,
+    "seen": 1797045424.043333,
+    "ast_hash": "1af9cfa4ca37234103945bac43f96530",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_062.jpg": {
+    "mtime": 1797045168.7872481,
+    "seen": 1797045424.043333,
+    "ast_hash": "8a39921d8929e7b27b458dd1aebc9b27",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_063.jpg": {
+    "mtime": 1797045168.7912467,
+    "seen": 1797045424.043333,
+    "ast_hash": "66395c207d8a7d1092a6e934ef88175b",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_064.jpg": {
+    "mtime": 1797045168.796285,
+    "seen": 1797045424.043333,
+    "ast_hash": "dd5fb4050e8b4d0861ea7faa79fd7c49",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_065.jpg": {
+    "mtime": 1797045168.800946,
+    "seen": 1797045424.043333,
+    "ast_hash": "1c980b265c87fbdc23ae255ba8d1e363",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_066.jpg": {
+    "mtime": 1797045168.8044586,
+    "seen": 1797045424.043333,
+    "ast_hash": "3de0e6413cebf80a43720fddcfd751a8",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_067.jpg": {
+    "mtime": 1797045168.8085065,
+    "seen": 1797045424.043333,
+    "ast_hash": "5f15f4ca4e19fa701c2907195cfeeb8d",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_068.jpg": {
+    "mtime": 1797045168.8129048,
+    "seen": 1797045424.043333,
+    "ast_hash": "d67a5171fae00c37a2b7f252b29670a8",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_069.jpg": {
+    "mtime": 1797045168.8165653,
+    "seen": 1797045424.043333,
+    "ast_hash": "4695587e9b0fe7a44d10d42bf0168e1e",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_070.jpg": {
+    "mtime": 1797045168.8202858,
+    "seen": 1797045424.043333,
+    "ast_hash": "076338ca02f85e669a4ca558d32d2588",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_071.jpg": {
+    "mtime": 1797045168.82452,
+    "seen": 1797045424.043333,
+    "ast_hash": "2ce936b84c1c662c1670f1713362e8a9",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_072.jpg": {
+    "mtime": 1797045168.8282213,
+    "seen": 1797045424.043333,
+    "ast_hash": "766b0215cab1c9cfdccb4ef9206ec219",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_073.jpg": {
+    "mtime": 1797045168.831567,
+    "seen": 1797045424.043333,
+    "ast_hash": "71f7da0f53663785674875a912f600f0",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_074.jpg": {
+    "mtime": 1797045168.8350732,
+    "seen": 1797045424.043333,
+    "ast_hash": "f3fb306e5db748894b88c9231fa69207",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_075.jpg": {
+    "mtime": 1797045168.8385851,
+    "seen": 1797045424.043333,
+    "ast_hash": "7ac19668063046ce42cbc2275122657b",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_076.jpg": {
+    "mtime": 1797045168.8425865,
+    "seen": 1797045424.043333,
+    "ast_hash": "3a743ece9a1f60457d2919b68aff398f",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_077.jpg": {
+    "mtime": 1797045168.8461006,
+    "seen": 1797045424.043333,
+    "ast_hash": "2ca366a2a0133ec7bad3cd8a1a61c6f9",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_078.jpg": {
+    "mtime": 1797045168.8506024,
+    "seen": 1797045424.043333,
+    "ast_hash": "90afa69943a6bab323a52821df6efdef",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_079.jpg": {
+    "mtime": 1797045168.8546088,
+    "seen": 1797045424.043333,
+    "ast_hash": "bef246d32b01ddc2b1de167dd7183d5e",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_080.jpg": {
+    "mtime": 1797045168.8594499,
+    "seen": 1797045424.043333,
+    "ast_hash": "837abf80115297b749ba198e82e59155",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_081.jpg": {
+    "mtime": 1797045168.8631196,
+    "seen": 1797045424.043333,
+    "ast_hash": "f0c77835a3aac52ca85dba6479981ddb",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_082.jpg": {
+    "mtime": 1797045168.8688128,
+    "seen": 1797045424.043333,
+    "ast_hash": "ef5228ebfbff37b0b9c8ab57eadfb748",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_083.jpg": {
+    "mtime": 1797045168.8724916,
+    "seen": 1797045424.043333,
+    "ast_hash": "a1c80da7bba21efb63d2999aa46e1827",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_084.jpg": {
+    "mtime": 1797045168.8766766,
+    "seen": 1797045424.043333,
+    "ast_hash": "e4105514c4d94824be5626ba5144b9b4",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_085.jpg": {
+    "mtime": 1797045168.88119,
+    "seen": 1797045424.043333,
+    "ast_hash": "c6311402813984c88afa073a005b2051",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_086.jpg": {
+    "mtime": 1797045168.8852227,
+    "seen": 1797045424.043333,
+    "ast_hash": "bdbd04e1fbd42d97c85088f543b333f2",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_087.jpg": {
+    "mtime": 1797045168.8912299,
+    "seen": 1797045424.043333,
+    "ast_hash": "1f036549df8c433c65c106b1075aebf1",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_088.jpg": {
+    "mtime": 1797045168.8952546,
+    "seen": 1797045424.043333,
+    "ast_hash": "7c7829eb2e3398296dcc1264080d7033",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_089.jpg": {
+    "mtime": 1797045168.8992631,
+    "seen": 1797045424.043333,
+    "ast_hash": "59890f3fb3ef544adb9a2cbff31f46be",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_090.jpg": {
+    "mtime": 1797045168.9029493,
+    "seen": 1797045424.043333,
+    "ast_hash": "d1877a4f116e84f81fb14a9f84d8799f",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_091.jpg": {
+    "mtime": 1797045168.9069755,
+    "seen": 1797045424.043333,
+    "ast_hash": "58d077c94c834c3a205db14128c62fa4",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_092.jpg": {
+    "mtime": 1797045168.9114585,
+    "seen": 1797045424.043333,
+    "ast_hash": "0d0a2d90064021dcff8c1d12409a3663",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_093.jpg": {
+    "mtime": 1797045168.9154747,
+    "seen": 1797045424.043333,
+    "ast_hash": "b8e4ba980d9b80a353ea22e84c5b9b34",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_094.jpg": {
+    "mtime": 1797045168.9194815,
+    "seen": 1797045424.043333,
+    "ast_hash": "5fd822dbb44988e42dde0fffa5ccd107",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_095.jpg": {
+    "mtime": 1797045168.9234827,
+    "seen": 1797045424.043333,
+    "ast_hash": "4ffc139dc9caf8c7b56eecdcee4624f5",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_096.jpg": {
+    "mtime": 1797045168.927508,
+    "seen": 1797045424.043333,
+    "ast_hash": "04d39bfac7146ecfde4f7d07c6d6d775",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_097.jpg": {
+    "mtime": 1797045168.9320211,
+    "seen": 1797045424.043333,
+    "ast_hash": "0e3026e5b38c17872773d9245573f5d8",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_098.jpg": {
+    "mtime": 1797045168.9355328,
+    "seen": 1797045424.043333,
+    "ast_hash": "ebdbe90502cf0d332e1fd938494873ee",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_099.jpg": {
+    "mtime": 1797045168.9395957,
+    "seen": 1797045424.043333,
+    "ast_hash": "8555c80c322da3402da3fb3383e0b1b0",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_100.jpg": {
+    "mtime": 1797045168.9431179,
+    "seen": 1797045424.043333,
+    "ast_hash": "e02883b1c11363f07c8c92e4c01a8506",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_101.jpg": {
+    "mtime": 1797045168.946151,
+    "seen": 1797045424.043333,
+    "ast_hash": "968a341e8088397ad4a718791b228871",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_102.jpg": {
+    "mtime": 1797045168.9501524,
+    "seen": 1797045424.043333,
+    "ast_hash": "80e2aa6ed6d1af54ce0bf6d1124cff8c",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_103.jpg": {
+    "mtime": 1797045168.9552522,
+    "seen": 1797045424.043333,
+    "ast_hash": "23067aed6f6f7febe49bf1d27ed92f51",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_104.jpg": {
+    "mtime": 1797045168.9592602,
+    "seen": 1797045424.043333,
+    "ast_hash": "633ee9270f3deb7d2feefeeb99863e79",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_105.jpg": {
+    "mtime": 1797045168.9629729,
+    "seen": 1797045424.043333,
+    "ast_hash": "7fbb6e7453d3e1d1126f8ce68314defa",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_106.jpg": {
+    "mtime": 1797045168.9665802,
+    "seen": 1797045424.043333,
+    "ast_hash": "f8b05fd81d98a55e0aec9c142629190d",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_107.jpg": {
+    "mtime": 1797045168.9704404,
+    "seen": 1797045424.043333,
+    "ast_hash": "e205af45d5d83b4f9315e727f55844fd",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_108.jpg": {
+    "mtime": 1797045168.9752374,
+    "seen": 1797045424.043333,
+    "ast_hash": "366eb14440d16c0f70f5a5400a3f50c8",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_109.jpg": {
+    "mtime": 1797045168.978254,
+    "seen": 1797045424.043333,
+    "ast_hash": "5efe7a18ab24938dc4cab5b19512c641",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/sessoes/A_Jornada_do_Rei_Espadachim_Survival_Story_of_a_Sword_King_i_1/orig_110.jpg": {
+    "mtime": 1797045168.9837697,
+    "seen": 1797045424.043333,
+    "ast_hash": "64c72411c57c6c41876f3eeeb0ed910a",
     "semantic_hash": ""
   },
   "frontend/package-lock.json": {
