@@ -20,15 +20,17 @@ from PIL import Image
 
 import threading
 
-from . import asura, creditos, deteccao, diagramacao, ia, nota_diagramacao, ocr, perfil_br, referencia
+from . import asura, creditos, deteccao, diagramacao, ia, memoria, nota_diagramacao, ocr, perfil_br, referencia
 
 REGISTRO = ".traducao_claude.json"
 # Imagem final: JPEG 95 sem subamostragem de cor (4:4:4), resolução original — igual ao 100 a olho, metade do tamanho.
 QUALIDADE_JPG = int(os.environ.get("TRADUCAO_QUALIDADE_JPG", "95"))
 # Manda as páginas (com os balões numerados) pra IA ver o contexto da cena.
 COM_PAGINAS = os.environ.get("TRADUCAO_PAGINAS", "1") != "0"
+# Verificação final: a IA olha as páginas prontas e o capítulo é remontado com as correções.
+VERIFICAR = os.environ.get("TRADUCAO_VERIFICAR", "1") != "0"
 MARCA = "Tradução Claude (Asura EN)"
-_trava_registro = threading.Lock()
+_trava_registro = threading.RLock()
 
 
 def numero_capitulo(nome: str):
@@ -178,7 +180,8 @@ def _gravar_cbz(titulo: str, pasta: str, slug: str, n: float, Q, limites, falas:
         reg = ler_registro(pasta)
         reg["arquivos"][nome] = {"cap": n, "slug": slug, "tamanho": os.path.getsize(destino),
                                  "data": datetime.now(timezone.utc).isoformat(), "falas": falas,
-                                 **({k: info[k] for k in ("motor", "modelo", "metodo", "diagramacao") if k in info} if info else {}),
+                                 **({k: info[k] for k in ("motor", "modelo", "metodo", "diagramacao", "traducao", "auditoria")
+                                    if k in info} if info else {}),
                                  "creditos": bool(info)}
         gravar_registro(pasta, reg)
     return nome
@@ -234,18 +237,94 @@ def preparar(slug: str, n: float, tmp: str) -> dict:
             "base": ocr.tamanho_relativo(falas), "folhas": folhas, "paginas": paginas}
 
 
-def finalizar(titulo: str, pasta: str, slug: str, prep: dict, itens: dict, info: Optional[dict] = None) -> dict:
+def _montar(titulo: str, prep: dict, itens: dict, forcar=None):
+    """Diagrama a tira original com `itens` e dá a nota. Devolve (Q pronto, log, nota)."""
     Q = np.load(prep["tira"])
     metricas = {}
     perfil = perfil_br.de(titulo)  # padrão das scans BR (tamanho da letra, quanto do balão ocupa)
-    log = diagramacao.diagramar(Q, prep["blocos"], itens, metricas, perfil)
+    log = diagramacao.diagramar(Q, prep["blocos"], itens, metricas, perfil, forcar_contorno=forcar)
     try:  # nota de diagramação (inglês sobrando, não coube, fora do balão, centro, tamanho, padrão da scan)
         nota = nota_diagramacao.avaliar(Q, prep["blocos"], itens, metricas, perfil=perfil)
         nota["problemas"] = nota["problemas"][:15]
     except Exception as exc:
         nota = {"erro": str(exc)[:200]}
-    del metricas
-    info = dict(info or {}, data=datetime.now(timezone.utc).isoformat(), diagramacao=nota)
+    return Q, log, nota
+
+
+def _texto_problemas_diag(nota: dict) -> list:
+    """Os balões que a nota de diagramação marcou como graves (nota 0: não coube, inglês sobrando)."""
+    return [p for p in (nota or {}).get("problemas") or [] if (p.get("nota") or 0) <= 40]
+
+
+def finalizar(titulo: str, pasta: str, slug: str, prep: dict, itens: dict, info: Optional[dict] = None) -> dict:
+    info = dict(info or {})
+    contexto = info.pop("contexto", "")
+    revisao_cap = info.pop("revisao_cap", [])
+    Q, log, nota = _montar(titulo, prep, itens)
+    qual = dict(info.get("traducao") or {})
+    from . import revisao, verificacao
+    if revisao.disponivel():
+        # fala que não coube (balão ficou vazio): a IA encurta e monta de novo (até 2 vezes)
+        tentadas = set()
+        for _ in range(2):
+            nao = [p["fala"] for p in (nota or {}).get("problemas") or [] if "não coube" in p.get("problema", "")]
+            nao = [i for i in nao if i not in tentadas]  # já encurtou e ainda não coube: não insiste
+            if not nao:
+                break
+            tentadas.update(nao)
+            curtas = verificacao.encurtar(titulo, prep["falas"], itens, nao)
+            if not curtas:
+                break
+            print(f"✂️ cap. {prep['num']}: {len(curtas)} fala(s) não couberam; encurtando e remontando")
+            itens = {**itens, **{i: (t, itens[i][1]) for i, t in curtas.items() if i in itens}}
+            qual.setdefault("encurtadas", []).extend(sorted(curtas))
+            del Q
+            Q, log, nota = _montar(titulo, prep, itens)
+    # sobrou inglês (texto solto em cima da arte confundido com balão): remonta apagando esses como
+    # texto solto; fica só com os balões em que a nota melhorou
+    def _por_fala(n):
+        return {p["fala"]: p for p in (n or {}).get("problemas") or []}
+    antes = _por_fala(nota)
+    sobra = {i for i, p in antes.items() if "não apagado" in p.get("problema", "")}
+    for _ in range(2):
+        if not sobra:
+            break
+        Q2, log2, nota2 = _montar(titulo, prep, itens, forcar=sobra)
+        depois = _por_fala(nota2)
+        melhores = {i for i in sobra if (depois.get(i) or {}).get("nota", 100) > antes[i].get("nota", 0)}
+        if melhores == sobra and (nota2.get("graves") or 0) <= (nota.get("graves") or 0):
+            print(f"🧽 cap. {prep['num']}: inglês sobrando em {sorted(sobra)}; apagado de novo como texto solto "
+                  f"(nota {nota.get('nota')} → {nota2.get('nota')})")
+            del Q
+            Q, log, nota = Q2, log2, nota2
+            qual["reapagadas"] = sorted(sobra)
+            break
+        del Q2
+        sobra = melhores
+    if VERIFICAR and revisao.disponivel() and prep["falas"]:
+        # a IA olha as páginas prontas; o que ela corrigir (tradução ou fala que não coube) é remontado
+        graves = _texto_problemas_diag(nota)
+        ctx = contexto + (("Balões que a checagem automática marcou (confira): " + "; ".join(
+            f"#{p['fala']}: {p['problema']}" for p in graves) + "\n") if graves else "")
+        verif = verificacao.verificar(titulo, prep["num"], Q, prep["blocos"], prep["falas"],
+                                      os.path.dirname(prep["tira"]), itens, ctx)
+        if verif:
+            novos, feitas = verificacao.aplicar(itens, verif)
+            qual.update(nota_final=verif.get("nota_traducao"), nota_visual=verif.get("nota_diagramacao"),
+                        verificacao=feitas[:30],
+                        pendentes=[{"id": b["id"], "tipo": b["tipo"], "problema": b["problema"]}
+                                   for b in verif["baloes"] if not b["correcao"]][:20])
+            if feitas:
+                print(f"🧐 cap. {prep['num']}: verificação final corrigiu {len(feitas)} balão(ões); remontando")
+                del Q
+                itens = novos
+                Q, log, nota = _montar(titulo, prep, itens)
+    if qual:
+        info["traducao"] = qual
+    memoria.gravar_textos(pasta, prep["num"], prep["falas"], itens,
+                          {"data": datetime.now(timezone.utc).isoformat(), "motor": info.get("motor"),
+                           "modelo": info.get("modelo"), "qualidade": qual, "revisao": revisao_cap})
+    info = dict(info, data=datetime.now(timezone.utc).isoformat(), diagramacao=nota)
     nome = _gravar_cbz(titulo, pasta, slug, prep["n"], Q, prep["limites"], len(itens), info)
     del Q
     try:
@@ -253,7 +332,8 @@ def finalizar(titulo: str, pasta: str, slug: str, prep: dict, itens: dict, info:
     except OSError:
         pass
     return {"cap": prep["n"], "arquivo": nome, "falas": len(itens), "log": log,
-            "nota_diagramacao": nota.get("nota"), "graves": nota.get("graves")}
+            "nota_diagramacao": nota.get("nota"), "graves": nota.get("graves"),
+            "nota_traducao": qual.get("nota_final", qual.get("nota"))}
 
 
 def exemplos_da_scan(pasta: str, slug: str, passo=None) -> list:
@@ -335,6 +415,12 @@ def traduzir_capitulos(titulo: str, pasta: str, slug: str, nums: list, progresso
                 yield f.result()
         pendentes = []
         exemplos = exemplos_da_scan(pasta, slug, passo)
+        if ia.motor() == "api":  # ficha da obra (sinopse + personagens) na primeira vez
+            with _trava_registro:
+                reg = ler_registro(pasta)
+                passo("montando a ficha da obra (história e personagens)")
+                if memoria.criar_ficha(titulo, reg, exemplos):
+                    gravar_registro(pasta, reg)
         try:
             for lote in _lotes(preps(), max_falas, max_caps):
                 if continuar and not continuar():
@@ -343,14 +429,25 @@ def traduzir_capitulos(titulo: str, pasta: str, slug: str, nums: list, progresso
                 caps = ", ".join(p["num"] for p in lote)
                 duv = sum(len(p["folhas"]) for p in lote)
                 passo(f"traduzindo cap. {caps} ({sum(len(p['falas']) for p in lote)} falas, {duv} imagem(ns))")
-                out = ia.traduzir_lote(titulo, lote, reg["glossario"], reg.get("resumo", ""), tmp, exemplos)
+                ctx = memoria.contexto(reg, "\n".join(f["en"] for p in lote for f in p["falas"]),
+                                       memoria.ultimas_falas(pasta, lote[0]["n"]))
+                out = ia.traduzir_lote(titulo, lote, reg["glossario"], reg.get("resumo", ""), tmp, exemplos,
+                                       contexto_obra=ctx)
                 por_cap = {str(c.get("capitulo")).strip(): c.get("itens") for c in out.get("capitulos", [])}
-                _contexto(pasta, out)
+                with _trava_registro:
+                    reg = ler_registro(pasta)
+                    memoria.atualizar(reg, out)
+                    gravar_registro(pasta, reg)
                 for p in lote:
                     itens = _itens(por_cap.get(p["num"]))
                     if not itens and p["falas"]:
                         raise RuntimeError(f"a IA não devolveu o capítulo {p['num']}")
-                    pendentes.append(pool_fim.submit(finalizar, titulo, pasta, slug, p, itens, out.get("_ia")))
+                    info = dict(out.get("_ia") or {}, contexto=ctx,
+                                revisao_cap=[c for c in out.get("_revisao") or [] if str(c["capitulo"]).strip() == p["num"]])
+                    q = (out.get("_qualidade") or {}).get(p["num"])
+                    if q:
+                        info["traducao"] = q
+                    pendentes.append(pool_fim.submit(finalizar, titulo, pasta, slug, p, itens, info))
                 while pendentes and pendentes[0].done():
                     r = pendentes.pop(0).result()
                     feitos.append(r)

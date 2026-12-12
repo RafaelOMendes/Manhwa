@@ -151,16 +151,22 @@ def _gerar_json(prompt: str, imagens: Optional[List[str]] = None, validar=None) 
     from . import gemini_api, gemini_web
     erro = None
     if gemini_web.configurado():
-        try:
-            out = gemini_web.extrair_json(gemini_web.gerar(prompt, imagens))
-            _uso.info = {"motor": "Google Gemini (web)", "modelo": gemini_web.ultimo_modelo() or "gemini"}
-            return validar(out) if validar else out
-        except gemini_web.LimiteDoDia as exc:
-            erro = exc
-            print(f"🔁 Gemini web bateu o limite ({str(exc)[:120]}): usando a chave de API.")
-        except Exception as exc:
-            erro = exc
-            print(f"⚠️ Gemini web falhou ({str(exc)[:150]}); tentando pela API.")
+        for tentativa in range(1, TENTATIVAS_WEB + 1):  # resposta com defeito (JSON quebrado) é comum: tenta de novo
+            try:
+                out = gemini_web.extrair_json(gemini_web.gerar(prompt, imagens))
+                _uso.info = {"motor": "Google Gemini (web)", "modelo": gemini_web.ultimo_modelo() or "gemini"}
+                return validar(out) if validar else out
+            except gemini_web.LimiteDoDia as exc:
+                erro = exc
+                print(f"🔁 Gemini web bateu o limite ({str(exc)[:120]}): usando a chave de API.")
+                break
+            except Exception as exc:
+                erro = exc
+                fim = tentativa == TENTATIVAS_WEB
+                print(f"⚠️ Gemini web falhou ({str(exc)[:150]}); "
+                      + ("tentando pela API." if fim else f"tentando de novo ({tentativa + 1}/{TENTATIVAS_WEB})."))
+                if not fim:
+                    time.sleep(ESPERA_WEB)
     if gemini_api.configurado():
         try:
             fila = gemini_api.modelos()
@@ -195,6 +201,8 @@ def _gerar_json(prompt: str, imagens: Optional[List[str]] = None, validar=None) 
     raise erro
 
 
+TENTATIVAS_WEB = int(os.environ.get("TRADUCAO_GEMINI_WEB_TENTATIVAS", "3"))
+ESPERA_WEB = 10
 _GUIA = None
 # exemplos sob medida pra cada lote (traducao/exemplos_br.py); 0 = volta ao guia fixo inteiro
 BUSCA_EXEMPLOS = os.environ.get("TRADUCAO_BUSCA_EXEMPLOS", "1") != "0"
@@ -225,8 +233,14 @@ SCHEMA_LOTE = {
             "required": ["capitulo", "itens"], "additionalProperties": False}},
         "glossario": SCHEMA["properties"]["glossario"],
         "resumo": {"type": "string"},
+        "sinopse": {"type": "string"},
+        "personagens": {"type": "array", "items": {
+            "type": "object",
+            "properties": {"nome": {"type": "string"}, "genero": {"type": "string"},
+                           "quem": {"type": "string"}, "fala": {"type": "string"}},
+            "required": ["nome", "genero", "quem", "fala"], "additionalProperties": False}},
     },
-    "required": ["capitulos", "glossario", "resumo"],
+    "required": ["capitulos", "glossario", "resumo", "sinopse", "personagens"],
     "additionalProperties": False,
 }
 
@@ -257,12 +271,16 @@ COMO A SCAN BR TRADUZ (siga à risca; se houver exemplos da scan acima, o jeito 
 7. Tudo em MAIÚSCULAS. Mantenha reticências, "!!", "?!", "...!" e gagueira ("E-ESPERA", "I-ISSO...!"). Corte no meio da frase continua cortado ("SHE'S MUCH PRETTIE-!" → "ELA É MUITO MAIS BONI-!").
 8. O inglês já é tradução do coreano: palavra que parece romanização errada vira a certa ("RICH" monstro → "LICH"). O nome da própria obra fica como é conhecido no Brasil (ex.: MURIM LOGIN → LOGANDO NO MURIM).
 9. Uma fala pode estar quebrada em dois #id seguidos (o mesmo balão): traduza cada pedaço de forma que juntos façam sentido e soem naturais.
+10. CONTEXTO MANDA: leia a história, os personagens e o fim do capítulo anterior antes de começar. Concordância pelo gênero do personagem (OBRIGADO/OBRIGADA, CANSADO/CANSADA, ELE/ELA), tratamento coerente com a relação (quem chama quem de SENHOR, MESTRE, VOCÊ), cada personagem com o jeito de falar dele, nomes e termos EXATAMENTE como no glossário. Frase ambígua: escolha o sentido que bate com a cena e com a história.
+11. Antes de responder, releia o capítulo inteiro em português como um leitor brasileiro: tem que fazer sentido do começo ao fim, sem frase truncada, sem "traduzês" e sem inglês sobrando.
 
 Para CADA #id de cada capítulo devolva um item em "itens" (dentro do capítulo certo, "capitulo" = o número do cabeçalho):
 - "texto": a fala traduzida.
 - "estilo": "n" fala normal; "s" grito/fala exaltada; "g" grito ENORME ou fala desesperada; "x" NÃO é texto a traduzir (não é texto, créditos da scan inglesa, propaganda, marca d'água, lixo do OCR sem sentido). Só pontuação ("......") → repita em "texto" com "n".
 Em "glossario" liste nomes/termos importantes (en → pt) para manter nos próximos capítulos (inclua os que você adaptou pelas regras 4 e 5).
-Em "resumo" escreva 3 a 5 frases sobre a história até o fim do último capítulo (servirá de contexto pros próximos)."""
+Em "resumo" escreva 3 a 5 frases sobre o que aconteceu NESTES capítulos (servirá de contexto pros próximos).
+Em "sinopse" reescreva a HISTÓRIA ATÉ AQUI (6 a 12 frases): a de cima mais o que aconteceu nestes capítulos, sem perder os fatos importantes antigos.
+Em "personagens" liste só personagens NOVOS ou com informação nova (nome como você escreveu, "genero" "m"/"f", "quem" é, como "fala"/trata os outros); [] se nada mudou."""
 
 
 def _marcas(f: dict, base) -> str:
@@ -281,17 +299,17 @@ def _marcas(f: dict, base) -> str:
 
 
 def traduzir_lote(titulo: str, capitulos: List[dict], glossario: dict, resumo_anterior: str, pasta: str,
-                  exemplos: List[dict] = None) -> dict:
+                  exemplos: List[dict] = None, contexto_obra: str = None) -> dict:
     """capitulos = [{"num": "12", "falas": [ocr.ler_blocos...], "base": altura típica, "folhas": [png]}].
     Uma chamada só pra todos, com o contexto (resumo + glossário) passado adiante."""
     gemini = motor() == "api"  # Gemini/GPT: as imagens vão junto no pedido
     cmd = None if gemini else ia_situacao._cli()
     if not gemini and not cmd:
         raise ia_situacao.IaIndisponivel("Claude Code CLI não encontrado (defina CLAUDE_CLI_PATH).")
-    contexto = ""
-    if resumo_anterior:
+    contexto = contexto_obra or ""  # memoria.contexto: ficha + personagens + glossário do lote + fim do anterior
+    if contexto_obra is None and resumo_anterior:
         contexto += f"História até aqui: {resumo_anterior}\n"
-    if glossario:
+    if contexto_obra is None and glossario:
         g = "; ".join(f"{k} → {v}" for k, v in list(glossario.items())[:120])
         contexto += f"Glossário já usado nesta obra (siga): {g}\n"
     blocos_txt, folhas = [], []
@@ -362,10 +380,12 @@ def traduzir_lote(titulo: str, capitulos: List[dict], glossario: dict, resumo_an
         metodo = "ocr+paginas" if paginas else "ocr"
         from . import revisao  # segunda passada: o revisor procura erros e corrige só o que precisa
         if revisao.disponivel():
-            out, correcoes = revisao.revisar_traducao(titulo, capitulos, out, contexto, exemplos_txt, folhas_txt, imagens)
+            out, correcoes = revisao.revisar_traducao(titulo, capitulos, out, contexto, exemplos_txt, folhas_txt,
+                                                      imagens, glossario)
             out["_revisao"] = correcoes
             metodo += "+revisao"
-            print(f"🔎 revisão: {len(correcoes)} fala(s) corrigida(s)")
+            print(f"🔎 revisão: {len(correcoes)} fala(s) corrigida(s); qualidade "
+                  f"{ {k: v['nota'] for k, v in (out.get('_qualidade') or {}).items()} }")
         out["_ia"] = dict(uso, metodo=metodo)
         return out
     ferramentas = "Read" if folhas else ""
@@ -383,7 +403,8 @@ PROMPT_JSON = """
 
 RESPONDA SÓ COM UM JSON (sem texto antes ou depois, sem markdown), exatamente neste formato:
 {"capitulos": [{"capitulo": "12", "itens": [{"id": 0, "texto": "...", "estilo": "n"}]}],
- "glossario": [{"en": "...", "pt": "..."}], "resumo": "..."}"""
+ "glossario": [{"en": "...", "pt": "..."}], "resumo": "...", "sinopse": "...",
+ "personagens": [{"nome": "...", "genero": "m", "quem": "...", "fala": "..."}]}"""
 
 
 def _validar_lote(out: dict) -> dict:
@@ -406,7 +427,10 @@ def _validar_lote(out: dict) -> dict:
         caps.append({"capitulo": str(c.get("capitulo")), "itens": itens})
     glos = [{"en": str(g.get("en", "")), "pt": str(g.get("pt", ""))} for g in out.get("glossario") or []
             if isinstance(g, dict)]
-    return {"capitulos": caps, "glossario": glos, "resumo": str(out.get("resumo") or "")}
+    pers = [{k: str(p.get(k) or "") for k in ("nome", "genero", "quem", "fala")}
+            for p in out.get("personagens") or [] if isinstance(p, dict) and p.get("nome")]
+    return {"capitulos": caps, "glossario": glos, "resumo": str(out.get("resumo") or ""),
+            "sinopse": str(out.get("sinopse") or ""), "personagens": pers}
 
 
 SCHEMA_SLUG = {

@@ -288,9 +288,12 @@ def _centro_do_balao(Q: np.ndarray, rect, escuro: bool, margem: int = 320):
 
 
 def diagramar(Q: np.ndarray, blocos: List[list], itens: Dict[int, Tuple[str, str]],
-              metricas: Optional[dict] = None, perfil: Optional[dict] = None) -> List[str]:
+              metricas: Optional[dict] = None, perfil: Optional[dict] = None,
+              forcar_contorno=None) -> List[str]:
     """Altera `Q` no lugar. `itens`: {id do bloco: (texto pt, estilo)}; estilo "x"
-    ou id ausente = não mexe. Devolve um log curto por fala."""
+    ou id ausente = não mexe. Devolve um log curto por fala. `forcar_contorno`: ids que devem ser
+    apagados como texto solto sobre a arte (2ª tentativa quando sobrou inglês)."""
+    forcar = set(forcar_contorno or ())
     H, W = Q.shape[:2]
     log = []
     itens = dict(itens)
@@ -359,6 +362,15 @@ def diagramar(Q: np.ndarray, blocos: List[list], itens: Dict[int, Tuple[str, str
         rx0, ry0, rx1, ry1 = x0 - wx0, y0 - wy0, x1 - wx0, y1 - wy0
         sub = win[ry0:ry1 + 1, rx0:rx1 + 1]
         escuro = (sub.max(axis=2) < 60).sum() > (sub.min(axis=2) > 200).sum()
+        if i in forcar:  # 2ª tentativa: sobrou inglês do jeito normal → apaga como texto solto
+            t = _apagar_contornado(Q, (x0, y0, x1, y1), escuro, apagar=False)
+            if t is None and not escuro:
+                t = _apagar_contornado(Q, (x0, y0, x1, y1), True, apagar=False)
+            if t:
+                t["i"] = i
+                trabalhos.append(t)
+                log.append(f"{i}: apagado como texto solto (2ª tentativa)")
+                continue
         bg = (win.max(axis=2) < 70) if escuro else (win.min(axis=2) > 195)
         n, lab, _, _ = cv2.connectedComponentsWithStats(bg.astype(np.uint8), 8)
         ov = np.bincount(lab[ry0:ry1 + 1, rx0:rx1 + 1].ravel(), minlength=n)
@@ -400,7 +412,7 @@ def diagramar(Q: np.ndarray, blocos: List[list], itens: Dict[int, Tuple[str, str
         alts_rect = [hs[k, 3] for k in range(1, hn) if hs[k, 0] >= rx0 - 2 and hs[k, 0] + hs[k, 2] <= rx1 + 2
                      and hs[k, 1] >= ry0 - 2 and hs[k, 1] + hs[k, 3] <= ry1 + 2 and hs[k, 3] > 5]
         alt_txt = float(np.median(alts_rect)) if alts_rect else (ry1 - ry0 + 1)
-        glifo = np.zeros(holes.shape, bool)
+        sel = []
         meus = []
         hh, ww = holes.shape
         for k in range(1, hn):
@@ -418,7 +430,7 @@ def diagramar(Q: np.ndarray, blocos: List[list], itens: Dict[int, Tuple[str, str
             if aberto and (gx + gw < rx0 - 30 or gx > rx1 + 30) and \
                     not (0.4 * alt_txt <= gh <= 1.6 * alt_txt and ry0 - 8 <= gy + gh / 2 <= ry1 + 8):
                 continue  # fora do bloco, só aceita letra do mesmo tamanho e na mesma linha
-            glifo |= hl == k
+            sel.append(k)
             gcx, gcy = wx0 + gx + gw / 2, wy0 + gy + gh / 2
 
             def dist(r):
@@ -426,6 +438,7 @@ def diagramar(Q: np.ndarray, blocos: List[list], itens: Dict[int, Tuple[str, str
                 return max(ax0 - gcx, 0, gcx - ax1) + max(ay0 - gcy, 0, gcy - ay1)
             if min(rects, key=lambda j: dist(rects[j])) == i:
                 meus.append((gx, gy, gx + gw, gy + gh))
+        glifo = np.isin(hl, sel) if sel else np.zeros(holes.shape, bool)
         if not meus:
             log.append(f"{i}: sem glifos")
             metricas[i] = {"status": "nao_mexeu", "motivo": "sem glifos"}
@@ -550,7 +563,7 @@ def diagramar(Q: np.ndarray, blocos: List[list], itens: Dict[int, Tuple[str, str
         else:
             fp, lim_ = FN, (16, 40)
         maxs = int(min(max(cap / CAP[fp] * 1.03, lim_[0]), lim_[1]))
-        if perfil and t["centro"] and sozinho and not t.get("contorno") and st == "n":
+        if perfil and t["centro"] and sozinho and not t.get("contorno") and st in ("n", "s"):
             # tamanho da letra no padrão da scan BR (em relação à largura do balão)
             lr = perfil.get("letra_rel") or {}
             bw = t["centro"][2]
@@ -561,7 +574,7 @@ def diagramar(Q: np.ndarray, blocos: List[list], itens: Dict[int, Tuple[str, str
         inc = -ITALICO if t["italico"] else 0.0
         prop = (gx1 - gx0 + 1) / max(1, gy1 - gy0 + 1)
         res = None
-        if perfil and t["centro"] and sozinho and not t.get("contorno") and st == "n":
+        if perfil and t["centro"] and sozinho and not t.get("contorno") and st in ("n", "s"):
             # procura, entre todos os tamanhos e quebras de linha que cabem, o layout mais parecido
             # com o da scan BR — não só o primeiro que cabe
             bw = t["centro"][2]

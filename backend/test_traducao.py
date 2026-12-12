@@ -137,7 +137,11 @@ _chave = os.environ.pop("GEMINI_API_KEY", None)
 _chave_w = os.environ.pop("GEMINI_1PSID", None)
 _cab_w = os.environ.pop("GEMINI_WEB_COOKIE_HEADER", None)
 from traducao import ia as _ia
+from traducao import gemini_web as _gw
+_gw_conf = _gw.configurado
+_gw.configurado = lambda: False  # o cookie também pode estar no store durável do gemini_web
 check(_ia.motor() == "claude", "sem chave do Gemini traduz com o Claude")
+_gw.configurado = _gw_conf
 os.environ["GEMINI_API_KEY"] = "x"
 check(_ia.motor() == "api", "com chave do Gemini traduz pela API")
 os.environ.pop("GEMINI_API_KEY")
@@ -210,8 +214,10 @@ try:
         chamadas.append("gemini"); return '{"ok": 1}'
     gemini_web.configurado, gemini_web.gerar = (lambda: True), _web_falha
     gemini_api.gerar = _gem_ok
-    check(_ia._gerar_json("x") == {"ok": 1} and chamadas == ["web", "gemini"],
-          f"web falha: cai pra chave de API ({chamadas})")
+    _esp_web, _ia.ESPERA_WEB = _ia.ESPERA_WEB, 0
+    check(_ia._gerar_json("x") == {"ok": 1} and chamadas == ["web"] * _ia.TENTATIVAS_WEB + ["gemini"],
+          f"web falha: tenta o site de novo e cai pra chave de API ({chamadas})")
+    _ia.ESPERA_WEB = _esp_web
     gemini_web.configurado = lambda: False
     chamadas.clear()
     def _gem_dia(prompt, imagens=None, json_saida=True, modelo_usado=None):
@@ -368,6 +374,35 @@ try:
     check(not revisao.disponivel(), "com o Claude escolhido no painel não revisa (não gasta o limite dele)")
 finally:
     _iar._gerar_json, _iar.motor, revisao.REVISAR = _orig_rev
+
+print("checagens automáticas e memória da obra")
+from traducao import checagens, memoria
+_falas = [{"id": 0, "en": "WHAT ARE YOU DOING?"}, {"id": 1, "en": "KIBIER, WAIT!"}, {"id": 2, "en": "THANK YOU."},
+          {"id": 3, "en": "LET'S GO."}, {"id": 4, "en": "HMM"}]
+_al = checagens.checar(_falas, {0: ("WHAT ARE YOU FAZENDO?", "n"), 1: ("KIBI, ESPERA!", "n"), 2: ("", "n"),
+                                3: ("VAMOS.", "n"), 4: ("", "x")}, {"Kibier": "Kibier"})
+_tipos = {a["id"]: a["tipo"] for a in _al}
+check(_tipos.get(0) == "ingles", f"acha inglês sobrando ({_al})")
+check(_tipos.get(1) == "glossario", "acha nome fora do glossário")
+check(_tipos.get(2) == "vazia" and 3 not in _tipos and 4 not in _tipos, "fala vazia; certa e 'x' passam")
+_reg = {"glossario": {"Kibier": "Kibier", "Ice Shield": "Escudo de Gelo", "Wyvern": "Wyvern"}, "resumo": "antigo"}
+memoria.atualizar(_reg, {"glossario": [{"en": "Ephyr", "pt": "Ephyr"}], "resumo": "agora", "sinopse": "tudo",
+                         "personagens": [{"nome": "Kibier", "genero": "f", "quem": "deusa", "fala": "formal"}]})
+memoria.atualizar(_reg, {"personagens": [{"nome": "KIBIER", "genero": "", "quem": "", "fala": "mais direta"}]})
+_f = memoria.ficha(_reg)
+check(_f["sinopse"] == "tudo" and _f["recentes"] == "agora" and len(_f["personagens"]) == 1
+      and _f["personagens"][0]["genero"] == "f" and _f["personagens"][0]["fala"] == "mais direta",
+      "ficha: sinopse, recentes e personagem atualizado sem perder o gênero")
+_ctx = memoria.contexto(_reg, "THE ICE SHIELD BROKE!", [{"en": "GO", "pt": "VAI"}])
+check("Escudo de Gelo" in _ctx and "Wyvern" not in _ctx and "Kibier (mulher)" in _ctx and "VAI" in _ctx,
+      "contexto: glossário só do que aparece + personagens + fim do capítulo anterior")
+_tmpm = tempfile.mkdtemp()
+try:
+    memoria.gravar_textos(_tmpm, "10", [{"id": 0, "en": "HELLO THERE"}], {0: ("OLÁ", "n")})
+    memoria.gravar_textos(_tmpm, "11", [{"id": 0, "en": "BYE NOW"}], {0: ("TCHAU", "n")})
+    check([u["pt"] for u in memoria.ultimas_falas(_tmpm, 11)] == ["OLÁ"], "últimas falas do capítulo anterior")
+finally:
+    shutil.rmtree(_tmpm, ignore_errors=True)
 
 print()
 if falhas:

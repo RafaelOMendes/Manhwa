@@ -89,15 +89,20 @@ def revisar_pares(pares: List[dict], obra: str = "") -> List[dict]:
 
 SCHEMA_REVISAO = {
     "type": "object",
-    "properties": {"correcoes": {"type": "array", "items": {
-        "type": "object",
-        "properties": {"capitulo": {"type": "string"}, "id": {"type": "integer"}, "texto": {"type": "string"},
-                       "estilo": {"type": "string", "enum": ["n", "s", "g", "x"]}, "motivo": {"type": "string"}},
-        "required": ["capitulo", "id", "texto", "estilo", "motivo"], "additionalProperties": False}}},
-    "required": ["correcoes"], "additionalProperties": False,
+    "properties": {
+        "correcoes": {"type": "array", "items": {
+            "type": "object",
+            "properties": {"capitulo": {"type": "string"}, "id": {"type": "integer"}, "texto": {"type": "string"},
+                           "estilo": {"type": "string", "enum": ["n", "s", "g", "x"]}, "motivo": {"type": "string"}},
+            "required": ["capitulo", "id", "texto", "estilo", "motivo"], "additionalProperties": False}},
+        "notas": {"type": "array", "items": {
+            "type": "object", "properties": {"capitulo": {"type": "string"}, "nota": {"type": "integer"}},
+            "required": ["capitulo", "nota"], "additionalProperties": False}},
+    },
+    "required": ["correcoes", "notas"], "additionalProperties": False,
 }
 
-PROMPT_REVISAO = """Você é o REVISOR de uma scan brasileira de manhwa. Outro tradutor fez o rascunho abaixo (inglês → português do Brasil, no estilo das scans BR). Sua tarefa é achar e corrigir ERROS, não reescrever o que está bom.
+PROMPT_REVISAO = """Você é o REVISOR-CHEFE de uma scan brasileira de manhwa. Outro tradutor fez o rascunho abaixo (inglês → português do Brasil, no estilo das scans BR). Sua tarefa é achar e corrigir TODOS os erros — o leitor não pode perceber que foi máquina — sem reescrever o que já está bom.
 
 Obra: {titulo}
 {contexto}{exemplos}
@@ -105,20 +110,25 @@ Obra: {titulo}
 
 Falas (#id [estilo] INGLÊS => RASCUNHO):
 {falas}
-
-Procure, fala por fala e olhando a cena nas páginas:
-1. Sentido errado, trecho do inglês que faltou ou informação inventada.
-2. Nome, termo ou técnica diferente do glossário/dos exemplos da scan, ou escrito de jeitos diferentes no mesmo capítulo.
+{alertas}
+Leia o capítulo inteiro em português, do começo ao fim, como um leitor brasileiro, e confira fala por fala olhando a cena nas páginas:
+1. Sentido errado, trecho do inglês que faltou ou informação inventada; frase que não faz sentido com a anterior/seguinte.
+2. Nome, termo ou técnica diferente do glossário/da ficha/dos exemplos, ou escrito de jeitos diferentes.
 3. Inglês que ficou sem traduzir (fora nomes próprios e onomatopeias no padrão das scans).
-4. Gênero ou tratamento errado pela cena (OBRIGADO/OBRIGADA, ELE/ELA, VOCÊ/SENHOR/MESTRE).
-5. Fala quebrada em dois #id do mesmo balão que, juntos, não fazem sentido ou repetem palavra.
-6. "Traduzês" ou literal demais que soa estranho em português (veja o jeito da scan nos exemplos).
-7. Estilo errado: "x" em texto que é fala de verdade, ou fala normal marcada como grito.
+4. Gênero ou tratamento errado (veja os PERSONAGENS e a cena: OBRIGADO/OBRIGADA, ELE/ELA, VOCÊ/SENHOR/MESTRE).
+5. Personagem falando fora do jeito dele (o nobre falando gíria, o arrogante educado demais...).
+6. Fala quebrada em dois #id do mesmo balão que, juntos, não fazem sentido ou repetem palavra.
+7. "Traduzês" ou literal demais ("O PLANO SE MOSTROU UM SUCESSO" → "O PLANO DEU CERTO"); erro de português (concordância, crase, ortografia).
+8. Estilo errado: "x" em texto que é fala de verdade, ou fala normal marcada como grito.
 Mantenha MAIÚSCULAS, reticências, "?!", gagueira e cortes no meio da frase.
 
-Em "correcoes" devolva SÓ as falas que precisam mudar, com o texto final completo ("texto"), o estilo final ("estilo"), o capítulo do cabeçalho ("capitulo") e, em "motivo", poucas palavras do porquê. Se estiver tudo certo, devolva "correcoes": [].
+Em "correcoes" devolva SÓ as falas que precisam mudar, com o texto final completo ("texto"), o estilo final ("estilo"), o capítulo do cabeçalho ("capitulo") e, em "motivo", a categoria e poucas palavras (ex.: "gênero: Kibier é mulher").
+Em "notas" dê, para cada capítulo, a nota 0–100 da tradução JÁ COM as suas correções (100 = indistinguível de uma boa scan BR; tire pontos por cada problema que ainda sobrar, por menor que seja).
 
-RESPONDA SÓ COM UM JSON (sem texto antes ou depois, sem markdown): {{"correcoes": [{{"capitulo": "12", "id": 3, "texto": "...", "estilo": "n", "motivo": "..."}}]}}"""
+RESPONDA SÓ COM UM JSON (sem texto antes ou depois, sem markdown): {{"correcoes": [{{"capitulo": "12", "id": 3, "texto": "...", "estilo": "n", "motivo": "..."}}], "notas": [{{"capitulo": "12", "nota": 90}}]}}"""
+
+RODADAS = int(os.environ.get("TRADUCAO_REVISAO_RODADAS", "2"))
+NOTA_BOA = int(os.environ.get("TRADUCAO_NOTA_BOA", "88"))
 
 
 def _validar_revisao(out: dict) -> dict:
@@ -132,42 +142,87 @@ def _validar_revisao(out: dict) -> dict:
                          "motivo": str(c.get("motivo") or "")})
         except (KeyError, TypeError, ValueError):
             continue
-    return {"correcoes": corr}
+    notas = {}
+    for n in (out or {}).get("notas") or []:
+        try:
+            notas[str(n.get("capitulo")).strip()] = max(0, min(100, int(n["nota"])))
+        except (KeyError, TypeError, ValueError, AttributeError):
+            continue
+    return {"correcoes": corr, "notas": notas}
+
+
+def _alertas(capitulos: List[dict], rascunho: dict, glossario: dict) -> dict:
+    from . import checagens
+    por_cap = {}
+    for c in capitulos:
+        itens = {int(f["id"]): (rascunho[(str(c["num"]), int(f["id"]))]["texto"],
+                                rascunho[(str(c["num"]), int(f["id"]))]["estilo"])
+                 for f in c["falas"] if (str(c["num"]), int(f["id"])) in rascunho}
+        por_cap[str(c["num"])] = checagens.checar(c["falas"], itens, glossario)
+    return por_cap
 
 
 def revisar_traducao(titulo: str, capitulos: List[dict], out: dict, contexto: str, exemplos: str,
-                     folhas_txt: str, imagens: List[str]) -> Tuple[dict, List[dict]]:
-    """Aplica as correções do revisor em `out` (o resultado de traduzir_lote). Devolve (out, correções)."""
+                     folhas_txt: str, imagens: List[str], glossario: dict = None) -> Tuple[dict, List[dict]]:
+    """Revisa o lote (até RODADAS vezes, enquanto a nota ficar abaixo de NOTA_BOA ou sobrar alerta
+    automático) e aplica as correções em `out`. Devolve (out, correções); a nota de cada capítulo
+    e os alertas que sobraram ficam em out["_qualidade"][capitulo]."""
     if not disponivel():
         return out, []
     rascunho = {(str(c["capitulo"]), int(i["id"])): i for c in out.get("capitulos") or [] for i in c["itens"]}
-    linhas = []
-    for c in capitulos:
-        linhas.append(f"\n=== CAPÍTULO {c['num']} ===")
-        for f in c["falas"]:
-            it = rascunho.get((str(c["num"]), int(f["id"])))
-            if it is None:
+    for it in rascunho.values():  # conserto mecânico
+        it["texto"] = " ".join(it["texto"].split()).upper()
+    glos_lote = {g["en"]: g["pt"] for g in out.get("glossario") or [] if g.get("en") and g.get("pt")}
+    glos = dict(glossario or {}, **glos_lote)
+    ctx = contexto + (("Glossário novo deste lote: " + "; ".join(f"{a} → {b}" for a, b in glos_lote.items()) + "\n")
+                      if glos_lote else "")
+    feitas, notas = [], {}
+    for rodada in range(1, RODADAS + 1):
+        alertas = _alertas(capitulos, rascunho, glos)
+        if rodada > 1 and all(notas.get(k, 0) >= NOTA_BOA for k in alertas) and not any(alertas.values()):
+            break
+        linhas = []
+        for c in capitulos:
+            linhas.append(f"\n=== CAPÍTULO {c['num']} ===")
+            for f in c["falas"]:
+                it = rascunho.get((str(c["num"]), int(f["id"])))
+                if it is not None:
+                    linhas.append(f"#{f['id']} [{it['estilo']}] {f['en']} => {it['texto']}")
+        txt_alertas = ""
+        if any(alertas.values()):
+            txt_alertas = "\nALERTAS DA CHECAGEM AUTOMÁTICA (confira cada um e corrija se for erro mesmo):\n" + "\n".join(
+                f"cap. {k} #{a['id']}: {a['detalhe']}" for k, lst in alertas.items() for a in lst) + "\n"
+        prompt = PROMPT_REVISAO.format(titulo=titulo, contexto=ctx, exemplos=exemplos, folhas=folhas_txt,
+                                       falas="\n".join(linhas), alertas=txt_alertas)
+        try:
+            r = ia._gerar_json(prompt, imagens, _validar_revisao)
+        except Exception as exc:
+            print(f"⚠️ revisão da tradução (rodada {rodada}) falhou ({str(exc)[:120]}); fica o que já tem.")
+            break
+        notas.update(r["notas"])
+        mudou = 0
+        for c in r["correcoes"]:
+            it = rascunho.get((c["capitulo"].strip(), c["id"]))
+            if it is None or not c["texto"].strip():
                 continue
-            linhas.append(f"#{f['id']} [{it['estilo']}] {f['en']} => {it['texto']}")
-    glos = "; ".join(f"{g['en']} → {g['pt']}" for g in out.get("glossario") or [] if g.get("en"))
-    ctx = contexto + (f"Glossário deste lote: {glos}\n" if glos else "")
-    prompt = PROMPT_REVISAO.format(titulo=titulo, contexto=ctx, exemplos=exemplos, folhas=folhas_txt,
-                                   falas="\n".join(linhas))
-    try:
-        r = ia._gerar_json(prompt, imagens, _validar_revisao)
-    except Exception as exc:
-        print(f"⚠️ revisão da tradução falhou ({str(exc)[:120]}); fica o rascunho.")
-        return out, []
-    feitas = []
-    for c in r["correcoes"]:
-        it = rascunho.get((c["capitulo"], c["id"]))
-        if it is None or not c["texto"].strip():
-            continue
-        novo_texto = c["texto"].strip()
-        novo_estilo = c["estilo"] or it["estilo"]
-        if novo_texto == it["texto"] and novo_estilo == it["estilo"]:
-            continue
-        feitas.append({"capitulo": c["capitulo"], "id": c["id"], "antes": it["texto"], "depois": novo_texto,
-                       "motivo": c["motivo"]})
-        it["texto"], it["estilo"] = novo_texto, novo_estilo
+            novo_texto = " ".join(c["texto"].split()).upper()
+            novo_estilo = c["estilo"] or it["estilo"]
+            if novo_texto == it["texto"] and novo_estilo == it["estilo"]:
+                continue
+            feitas.append({"capitulo": c["capitulo"], "id": c["id"], "antes": it["texto"], "depois": novo_texto,
+                           "motivo": c["motivo"], "rodada": rodada})
+            it["texto"], it["estilo"] = novo_texto, novo_estilo
+            mudou += 1
+        print(f"🔎 revisão rodada {rodada}: {mudou} correção(ões), notas {r['notas']}")
+        if mudou == 0:
+            break
+    sobrou = _alertas(capitulos, rascunho, glos)
+    out["_qualidade"] = {}
+    for c in capitulos:
+        k = str(c["num"])
+        nota = notas.get(k)
+        if nota is not None:  # alerta automático que sobrou também tira ponto
+            nota = max(0, nota - 3 * len(sobrou.get(k, [])))
+        out["_qualidade"][k] = {"nota": nota, "corrigidas": sum(1 for f in feitas if f["capitulo"].strip() == k),
+                                "alertas": sobrou.get(k, [])[:20]}
     return out, feitas

@@ -1086,9 +1086,9 @@
     "semantic_hash": ""
   },
   "avaliacao/medir.py": {
-    "mtime": 1797019062.2155,
-    "seen": 1797019086.9853737,
-    "ast_hash": "6471d748b9d2aedd8d7b5ad2b19e1134",
+    "mtime": 1797031178.8651307,
+    "seen": 1797032338.0154774,
+    "ast_hash": "81a6bf9b38aea2f92d5e5f3404c9de96",
     "semantic_hash": ""
   },
   "avaliacao/revisar_pares.py": {
@@ -1101,6 +1101,18 @@
     "mtime": 1797018353.4850624,
     "seen": 1797019086.9853737,
     "ast_hash": "ac584b7d0e3d21664686117df61ede11",
+    "semantic_hash": ""
+  },
+  "avaliacao/relatorio.py": {
+    "mtime": 1797031178.8651307,
+    "seen": 1797032338.0154774,
+    "ast_hash": "7ffabfc6c37b164c946255e575ee5724",
+    "semantic_hash": ""
+  },
+  "avaliacao/RELATORIO.md": {
+    "mtime": 1797032320.654586,
+    "seen": 1797032338.0154774,
+    "ast_hash": "bc4215d6df5885b62a8754260577946c",
     "semantic_hash": ""
   },
   "frontend/package-lock.json": {
