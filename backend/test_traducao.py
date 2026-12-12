@@ -404,6 +404,33 @@ try:
 finally:
     shutil.rmtree(_tmpm, ignore_errors=True)
 
+print("calibração: regras e aprovações do revisor entram no prompt")
+from traducao import calibracao
+_tmpc = tempfile.mkdtemp()
+_velho = (calibracao.DIR, calibracao.REGRAS, calibracao.APROVADOS, calibracao.AVALIACOES)
+calibracao.DIR = _tmpc
+calibracao.REGRAS = os.path.join(_tmpc, "regras.json")
+calibracao.APROVADOS = os.path.join(_tmpc, "aprovados.json")
+calibracao.AVALIACOES = os.path.join(_tmpc, "avaliacoes.jsonl")
+try:
+    calibracao.adicionar_regra("traducao", "Grito curto vira AAAH", "")
+    calibracao.adicionar_regra("traducao", "Kibier fala formal", "Obra X")
+    calibracao.adicionar_regra("ocr", "Junte as linhas do balão", "")
+    calibracao._aprovar("Obra X", "WHAT THE HELL?", "QUE DIABOS?")
+    _ctx = memoria.contexto(_reg, "WHAT", [], obra="Obra X")
+    check("Grito curto vira AAAH" in _ctx and "Kibier fala formal" in _ctx and "Junte as linhas" not in _ctx
+          and "QUE DIABOS?" in _ctx, "regras da tradução (geral + obra) e aprovadas no contexto")
+    check("Kibier fala formal" not in calibracao.regras_txt("Obra Y", "traducao"), "regra da obra não vaza pra outra")
+    calibracao.remover_regra("traducao", 0, "")
+    check("Grito curto" not in calibracao.regras_txt("Obra X", "traducao"), "remove regra")
+    calibracao.ajustar("Obra X", escala_fonte=1.2)
+    check(calibracao.ajustes("Obra X").get("escala_fonte") == 1.2 and not calibracao.ajustes("Obra Y"), "ajuste por obra")
+    check(calibracao.chave("Ação & Cia", 1.0) == "Acao_Cia_1" and calibracao.chave("A", 2.5) == "A_2.5",
+          "chave da sessão igual à do painel")
+finally:
+    calibracao.DIR, calibracao.REGRAS, calibracao.APROVADOS, calibracao.AVALIACOES = _velho
+    shutil.rmtree(_tmpc, ignore_errors=True)
+
 print()
 if falhas:
     print(f"{len(falhas)} FALHA(S)")

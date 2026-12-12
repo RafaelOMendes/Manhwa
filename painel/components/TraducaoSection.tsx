@@ -1,7 +1,8 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { Languages, Loader2, Zap, Leaf } from 'lucide-react'
+import Link from 'next/link'
+import { Languages, Loader2, Zap, Leaf, SlidersHorizontal, RotateCcw, Square } from 'lucide-react'
 import { api } from '@/lib/api'
 
 /** Tradução automática Asura → PT-BR (roda no fim do Sincronizar). */
@@ -12,8 +13,11 @@ export default function TraducaoSection() {
     const [motor, setMotor] = useState<{ motor: string; usando: string } | null>(null)
     const [trocando, setTrocando] = useState(false)
 
+    const [retrad, setRetrad] = useState<any>(null)
+
     const carregar = () => {
         api('/api/traducao/status').then(setEstado).catch(e => setErro(e.message))
+        api('/api/traducao/retraduzir').then(setRetrad).catch(() => {})
         api<{ motor: string; usando: string }>('/api/traducao/motor').then(setMotor).catch(() => {})
     }
 
@@ -46,6 +50,24 @@ export default function TraducaoSection() {
         }
     }
 
+    const retraduzirTudo = async () => {
+        if (!confirm('Retraduzir TODOS os capítulos que vieram da Asura com o sistema atual (suas regras e aprovações da calibração)? Os arquivos atuais serão substituídos. Capítulos que você aprovou na calibração ficam de fora. Leva horas.')) return
+        setErro(null)
+        try {
+            setRetrad(await api('/api/traducao/retraduzir', { method: 'POST', body: {} }))
+        } catch (e: any) {
+            setErro(e.message)
+        }
+    }
+
+    const pararRetrad = async () => {
+        try {
+            setRetrad(await api('/api/traducao/retraduzir/parar', { method: 'POST', body: {} }))
+        } catch (e: any) {
+            setErro(e.message)
+        }
+    }
+
     const rodando = !!estado?.rodando
     return (
         <section className="card space-y-3">
@@ -72,7 +94,26 @@ export default function TraducaoSection() {
                         {trocando ? <Loader2 size={16} className="animate-spin" /> : <Zap size={16} />} Mandar pro Claude (mais rápido)
                     </button>
                 )}
+                <Link href="/calibrar" className="btn-ghost" title="Treinar a tradução capítulo por capítulo: OCR, tradução e verificação">
+                    <SlidersHorizontal size={16} /> Calibrar tradução
+                </Link>
+                {retrad?.rodando ? (
+                    <button className="btn-ghost" onClick={pararRetrad}><Square size={16} /> Parar retradução</button>
+                ) : (
+                    <button className="btn-ghost" disabled={rodando} onClick={retraduzirTudo}
+                        title="Refaz todos os capítulos traduzidos da Asura com o sistema atual">
+                        <RotateCcw size={16} /> Retraduzir tudo
+                    </button>
+                )}
             </div>
+            {retrad && (retrad.rodando || retrad.mensagem) && (
+                <p className="text-sm text-blue-300">
+                    {retrad.rodando
+                        ? <>Retraduzindo <b>{retrad.atual ?? '...'}</b> — {retrad.passo ?? 'começando'} ({retrad.feitos} prontos, faltam {retrad.faltam})</>
+                        : retrad.mensagem}
+                    {retrad.erros?.length > 0 && <span className="text-red-300"> · {retrad.erros.length} erro(s)</span>}
+                </p>
+            )}
             {motor && (
                 <p className="text-xs text-gray-400">
                     Motor: <b className="text-gray-200">{motor.motor === 'claude' ? 'Claude (gasta o limite da assinatura)' : 'Gemini grátis'}</b>

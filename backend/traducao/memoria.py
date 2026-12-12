@@ -48,10 +48,22 @@ def _glossario_relevante(glos: Dict[str, str], texto_lote: str, nomes: List[str]
     return (dentro + fixos)[:MAX_GLOSSARIO_PROMPT]
 
 
-def contexto(reg: dict, texto_lote: str, ultimas: List[dict] = None) -> str:
-    """O bloco de contexto do prompt: ficha + glossário do lote + como o capítulo anterior terminou."""
+def contexto(reg: dict, texto_lote: str, ultimas: List[dict] = None, aprovados: List[dict] = None,
+             obra: str = None) -> str:
+    """O bloco de contexto do prompt: regras do revisor + ficha + glossário do lote + traduções aprovadas
+    pelo revisor + como o capítulo anterior terminou."""
     f = ficha(reg)
     partes = []
+    if obra:
+        try:
+            from . import calibracao
+            r = calibracao.regras_txt(obra, "traducao")
+            if r:
+                partes.append(r.rstrip())
+            if aprovados is None:
+                aprovados = calibracao.aprovados(obra)
+        except Exception:
+            pass
     if f["sinopse"]:
         partes.append(f"HISTÓRIA ATÉ AQUI: {f['sinopse']}")
     if f["recentes"]:
@@ -67,6 +79,9 @@ def contexto(reg: dict, texto_lote: str, ultimas: List[dict] = None) -> str:
                                 [p.get("nome", "") for p in f["personagens"]])
     if glos:
         partes.append("GLOSSÁRIO DA OBRA (use EXATAMENTE estas formas): " + "; ".join(f"{a} → {b}" for a, b in glos))
+    if aprovados:
+        partes.append("TRADUÇÕES APROVADAS PELO REVISOR HUMANO (o jeito certo — siga esse padrão de tom, termos e construção):\n"
+                      + "\n".join(f"- {e['en']} → {e['pt']}" for e in aprovados[-60:]))
     if ultimas:
         partes.append("COMO O CAPÍTULO ANTERIOR TERMINOU (inglês → como traduzimos; mantenha a continuidade):\n"
                       + "\n".join(f"- {u['en']} → {u['pt']}" for u in ultimas))

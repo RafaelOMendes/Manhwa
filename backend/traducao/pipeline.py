@@ -29,6 +29,8 @@ QUALIDADE_JPG = int(os.environ.get("TRADUCAO_QUALIDADE_JPG", "95"))
 COM_PAGINAS = os.environ.get("TRADUCAO_PAGINAS", "1") != "0"
 # Verificação final: a IA olha as páginas prontas e o capítulo é remontado com as correções.
 VERIFICAR = os.environ.get("TRADUCAO_VERIFICAR", "1") != "0"
+# Detector: "ia" = RapidOCR (linhas) + Gemini (junta em balões, lê, tipo); "antigo" = heurística de balão branco
+DETECTOR = os.environ.get("TRADUCAO_DETECTOR", "ia")
 MARCA = "Tradução Claude (Asura EN)"
 _trava_registro = threading.RLock()
 
@@ -220,13 +222,21 @@ def modo() -> str:
     return "ocr" if m == "ocr" and ocr.disponivel() else "imagem"
 
 
-def preparar(slug: str, n: float, tmp: str) -> dict:
+def preparar(slug: str, n: float, tmp: str, titulo: str = "") -> dict:
     """Baixa, acha os balões e lê o inglês. A tira fica num .npy (libera a memória)."""
     Q, limites = _baixar_tira(slug, n)
-    blocos = deteccao.detectar_blocos(Q)
-    falas = ocr.ler_blocos(Q, blocos)
-    duvidas = [f["id"] for f in falas if f["duvida"]]
     num = _num(n)
+    blocos = falas = None
+    if DETECTOR == "ia" and ia.motor() == "api":
+        from . import deteccao_ia
+        try:
+            blocos, falas = deteccao_ia.detectar(Q, tmp, prefixo=f"c{num}_", obra=titulo)
+        except Exception as exc:
+            print(f"⚠️ detector novo falhou no cap. {num} ({str(exc)[:120]}); usando o antigo")
+    if blocos is None:
+        blocos = deteccao.detectar_blocos(Q)
+        falas = ocr.ler_blocos(Q, blocos)
+    duvidas = [f["id"] for f in falas if f["duvida"]]
     folhas = deteccao.folhas_de_leitura(Q, blocos, tmp, prefixo=f"c{num}_", ids=duvidas,
                                          altura_max=240) if duvidas else []
     # páginas com os balões numerados: a IA vê a cena (quem fala, emoção, ação)
@@ -242,6 +252,13 @@ def _montar(titulo: str, prep: dict, itens: dict, forcar=None):
     Q = np.load(prep["tira"])
     metricas = {}
     perfil = perfil_br.de(titulo)  # padrão das scans BR (tamanho da letra, quanto do balão ocupa)
+    try:  # ajustes da calibração manual (tamanho da fonte, centralizar)
+        from . import calibracao
+        aj = calibracao.ajustes(titulo)
+        if aj:
+            perfil = dict(perfil or {}, **{k: v for k, v in aj.items() if v is not None})
+    except Exception:
+        pass
     log = diagramacao.diagramar(Q, prep["blocos"], itens, metricas, perfil, forcar_contorno=forcar)
     try:  # nota de diagramação (inglês sobrando, não coube, fora do balão, centro, tamanho, padrão da scan)
         nota = nota_diagramacao.avaliar(Q, prep["blocos"], itens, metricas, perfil=perfil)
@@ -304,6 +321,11 @@ def finalizar(titulo: str, pasta: str, slug: str, prep: dict, itens: dict, info:
     if VERIFICAR and revisao.disponivel() and prep["falas"]:
         # a IA olha as páginas prontas; o que ela corrigir (tradução ou fala que não coube) é remontado
         graves = _texto_problemas_diag(nota)
+        try:
+            from . import calibracao
+            contexto = calibracao.regras_txt(titulo, "verificacao") + calibracao.regras_txt(titulo, "diagramacao") + contexto
+        except Exception:
+            pass
         ctx = contexto + (("Balões que a checagem automática marcou (confira): " + "; ".join(
             f"#{p['fala']}: {p['problema']}" for p in graves) + "\n") if graves else "")
         verif = verificacao.verificar(titulo, prep["num"], Q, prep["blocos"], prep["falas"],
@@ -403,14 +425,14 @@ def traduzir_capitulos(titulo: str, pasta: str, slug: str, nums: list, progresso
     with tempfile.TemporaryDirectory(prefix="manhwa_trad_") as tmp, \
             ThreadPoolExecutor(preparo) as pool_prep, ThreadPoolExecutor(2) as pool_fim:
         # preparo adiantado, mas no máximo ~2 lotes à frente (cada tira ocupa disco)
-        futuros = [pool_prep.submit(preparar, slug, n, tmp) for n in nums[:max_caps * 2]]
+        futuros = [pool_prep.submit(preparar, slug, n, tmp, titulo) for n in nums[:max_caps * 2]]
         resto = list(nums[max_caps * 2:])
 
         def preps():
             while futuros:
                 f = futuros.pop(0)
                 if resto:
-                    futuros.append(pool_prep.submit(preparar, slug, resto.pop(0), tmp))
+                    futuros.append(pool_prep.submit(preparar, slug, resto.pop(0), tmp, titulo))
                 passo(f"lendo os balões (OCR) — {len(feitos)}/{len(nums)} prontos")
                 yield f.result()
         pendentes = []
@@ -430,7 +452,7 @@ def traduzir_capitulos(titulo: str, pasta: str, slug: str, nums: list, progresso
                 duv = sum(len(p["folhas"]) for p in lote)
                 passo(f"traduzindo cap. {caps} ({sum(len(p['falas']) for p in lote)} falas, {duv} imagem(ns))")
                 ctx = memoria.contexto(reg, "\n".join(f["en"] for p in lote for f in p["falas"]),
-                                       memoria.ultimas_falas(pasta, lote[0]["n"]))
+                                       memoria.ultimas_falas(pasta, lote[0]["n"]), obra=titulo)
                 out = ia.traduzir_lote(titulo, lote, reg["glossario"], reg.get("resumo", ""), tmp, exemplos,
                                        contexto_obra=ctx)
                 por_cap = {str(c.get("capitulo")).strip(): c.get("itens") for c in out.get("capitulos", [])}

@@ -52,7 +52,7 @@ def _tira_do_cbz(caminho: str):
 
 def auditar_capitulo(titulo: str, pasta: str, nome: str, reg_arq: dict, tmp: str) -> dict:
     slug, n = reg_arq["slug"], float(reg_arq["cap"])
-    prep = pipeline.preparar(slug, n, tmp)
+    prep = pipeline.preparar(slug, n, tmp, titulo)
     try:
         Q0 = np.load(prep["tira"], mmap_mode="r")
         Q1 = _tira_do_cbz(os.path.join(pasta, nome))

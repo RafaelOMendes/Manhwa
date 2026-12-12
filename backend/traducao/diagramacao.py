@@ -269,12 +269,29 @@ def _centro_do_balao(Q: np.ndarray, rect, escuro: bool, margem: int = 320):
     if ov.max() == 0:
         return None
     comp = (lab == ov.argmax()).astype(np.uint8)
-    ys, xs = np.nonzero(comp)
     h, w = comp.shape
-    # encosta na janela (onde a janela não é a borda da tira) = não é balão fechado
-    if (xs.min() == 0 and wx0 > 0) or (ys.min() == 0 and wy0 > 0) or \
-            (xs.max() >= w - 1 and wx1 < W) or (ys.max() >= h - 1 and wy1 < H):
-        return None
+
+    def _encosta(c):  # encosta na janela (onde a janela não é a borda da tira) = não é balão fechado
+        ys, xs = np.nonzero(c)
+        return (xs.min() == 0 and wx0 > 0) or (ys.min() == 0 and wy0 > 0) or \
+            (xs.max() >= w - 1 and wx1 < W) or (ys.max() >= h - 1 and wy1 < H)
+    if _encosta(comp):
+        # o branco do balão pode vazar por uma brecha do contorno e se juntar com parte clara do
+        # desenho: corta as ligações finas e pega o pedaço onde está o texto
+        k = max(9, int(min(y1 - y0, x1 - x0) * 0.35) | 1)
+        aberto = cv2.morphologyEx(comp, cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k)))
+        n2, lab2 = cv2.connectedComponents(aberto, 8)
+        cx, cy = (x0 + x1) // 2 - wx0, (y0 + y1) // 2 - wy0
+        r0, r1 = max(0, y0 - wy0 - 20), y1 - wy0 + 20
+        c0, c1 = max(0, x0 - wx0 - 20), x1 - wx0 + 20
+        ov2 = np.bincount(lab2[r0:r1, c0:c1].ravel(), minlength=n2)
+        ov2[0] = 0
+        if ov2.max() == 0:
+            return None
+        comp = cv2.dilate((lab2 == ov2.argmax()).astype(np.uint8), np.ones((3, 3), np.uint8)) & comp
+        if _encosta(comp) or comp.sum() < 4 * (y1 - y0) * (x1 - x0) * 0.3:
+            return None
+    ys, xs = np.nonzero(comp)
     if xs.min() == 0 or xs.max() >= w - 1:  # ocupa a largura toda da tira: fundo do quadro, não balão
         return None
     cnts, _ = cv2.findContours(comp, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
@@ -294,6 +311,12 @@ def diagramar(Q: np.ndarray, blocos: List[list], itens: Dict[int, Tuple[str, str
     ou id ausente = não mexe. Devolve um log curto por fala. `forcar_contorno`: ids que devem ser
     apagados como texto solto sobre a arte (2ª tentativa quando sobrou inglês)."""
     forcar = set(forcar_contorno or ())
+    # ajustes da calibração manual: escala da fonte (1.0 = padrão) e centralizar sempre no balão
+    esc = float((perfil or {}).get("escala_fonte") or 1.0)
+    centralizar = bool((perfil or {}).get("centralizar", True))
+    if perfil and esc != 1.0 and perfil.get("letra_rel"):
+        perfil = dict(perfil, letra_rel={k: (v * esc if isinstance(v, (int, float)) else v)
+                                         for k, v in perfil["letra_rel"].items()})
     H, W = Q.shape[:2]
     log = []
     itens = dict(itens)
@@ -553,6 +576,17 @@ def diagramar(Q: np.ndarray, blocos: List[list], itens: Dict[int, Tuple[str, str
             bx, by = t["centro"][0] - wx0, t["centro"][1] - wy0
             if 0 <= int(by) < permitido.shape[0] and 0 <= int(bx) < permitido.shape[1] and permitido[int(by), int(bx)]:
                 cx, cy = bx, by
+        if centralizar and sozinho and not t["centro"] and not t.get("contorno"):
+            # balão que não deu pra medir como fechado: centraliza na parte funda do fundo em volta do texto
+            dI = cv2.distanceTransform(t["interior"].astype(np.uint8), cv2.DIST_L2, 5)
+            perto = np.zeros(dI.shape, bool)
+            perto[max(0, gy0 - 60):gy1 + 60, max(0, gx0 - 90):gx1 + 90] = True
+            fundo = (dI > dI[perto].max() * 0.5) & perto if perto.any() and dI[perto].max() > 0 else None
+            if fundo is not None and fundo.any():
+                fy, fx = np.nonzero(fundo)
+                nx, ny = float(fx.mean()), float(fy.mean())
+                if permitido[int(ny), int(nx)]:
+                    cx, cy = nx, ny
         cap = t["cap"]
         if t.get("contorno") and st == "n":
             st = "s"  # texto solto com contorno nas scans é sempre fonte forte
@@ -562,7 +596,7 @@ def diagramar(Q: np.ndarray, blocos: List[list], itens: Dict[int, Tuple[str, str
             fp, lim_ = FB, (18, 56)
         else:
             fp, lim_ = FN, (16, 40)
-        maxs = int(min(max(cap / CAP[fp] * 1.03, lim_[0]), lim_[1]))
+        maxs = int(min(max(cap / CAP[fp] * 1.03 * esc, lim_[0]), lim_[1] * max(1.0, esc)))
         if perfil and t["centro"] and sozinho and not t.get("contorno") and st in ("n", "s"):
             # tamanho da letra no padrão da scan BR (em relação à largura do balão)
             lr = perfil.get("letra_rel") or {}

@@ -14,3 +14,7 @@ automation/logs/
 avaliacao/pares/
 avaliacao/resultados/
 avaliacao/pares_revisados/
+
+# calibração: arquivos de trabalho das sessões (imagens, tiras)
+backend/calibracao/sessoes/
+backend/calibracao/retraduzir.json

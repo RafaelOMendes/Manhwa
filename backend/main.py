@@ -97,6 +97,12 @@ async def lifespan(app: FastAPI):
         log_error(exc, context="Limpeza de duplicatas de chapter_progress no startup")
     # Tradução interrompida (reload/PC reiniciado) ou parada no limite do Claude: volta sozinha.
     try:
+        try:
+            from traducao import retraduzir as _retraduzir
+            if _retraduzir.retomar():
+                print("🈯 Retradução de tudo retomada de onde parou.")
+        except Exception as exc:
+            print(f"⚠️ não deu pra retomar a retradução: {exc}")
         if traducao_job.retomar_pendente(async_session_maker, _pasta_para_traducao):
             print("🈯 Tradução pendente: retoma assim que o Claude responder.")
     except Exception as exc:
@@ -1481,6 +1487,188 @@ def traducao_parar():
     parou = traducao_job.parar()
     return {"success": True, "message": "Parando: termina o lote atual e não pega outro." if parou
             else "Nada rodando.", "estado": traducao_job.ESTADO}
+
+
+# ---------------------------------------------------------------- calibração manual da tradução
+
+class CalibIniciar(BaseModel):
+    obra: str
+    cap: float
+    etapas: Optional[List[str]] = None  # "ocr", "traducao", "montar"
+    refazer: bool = False
+
+
+class CalibOcr(BaseModel):
+    falas: List[dict]
+
+
+class CalibTraducao(BaseModel):
+    itens: dict = {}
+    aprovadas: List[int] = []
+
+
+class CalibBalao(BaseModel):
+    id: int
+    categorias: List[str] = []
+    comentario: str = ""
+
+
+class CalibNota(BaseModel):
+    nota: int
+    comentario: str = ""
+    aprovado: bool = False
+
+
+class CalibRegra(BaseModel):
+    etapa: str
+    texto: str = ""
+    obra: str = ""
+    indice: Optional[int] = None
+
+
+class CalibAjuste(BaseModel):
+    obra: str = ""
+    escala_fonte: Optional[float] = None
+    centralizar: Optional[bool] = None
+
+
+class Retraduzir(BaseModel):
+    obra: str = ""
+
+
+def _calib_erro(exc):
+    return JSONResponse(status_code=400, content={"success": False, "message": str(exc)})
+
+
+@app.get("/api/calibracao/obras")
+def calib_obras():
+    from traducao import calibracao
+    return {"obras": calibracao.obras(), "resumo": calibracao.resumo_avaliacoes(), "regras": calibracao.ler_regras()}
+
+
+@app.post("/api/calibracao/iniciar")
+def calib_iniciar(req: CalibIniciar):
+    from traducao import calibracao
+    try:
+        return calibracao.iniciar(req.obra, req.cap, req.etapas, req.refazer)
+    except (ValueError, RuntimeError) as exc:
+        return _calib_erro(exc)
+
+
+@app.get("/api/calibracao/sessao/{chave}")
+def calib_sessao(chave: str):
+    from traducao import calibracao
+    s = calibracao.ler_sessao(chave)
+    if s is None:
+        raise HTTPException(status_code=404, detail="Sessão não existe")
+    return s
+
+
+@app.get("/api/calibracao/sessao/{chave}/img/{arquivo}")
+def calib_img(chave: str, arquivo: str):
+    from traducao import calibracao
+    if "/" in arquivo or "\\" in arquivo or ".." in arquivo or not arquivo.endswith(".jpg"):
+        raise HTTPException(status_code=400, detail="arquivo inválido")
+    caminho = os.path.join(calibracao._dir(os.path.basename(chave)), arquivo)
+    if not os.path.isfile(caminho):
+        raise HTTPException(status_code=404, detail="imagem não existe")
+    return FileResponse(caminho, media_type="image/jpeg", headers={"Cache-Control": "no-cache"})
+
+
+@app.post("/api/calibracao/sessao/{chave}/ocr")
+def calib_ocr(chave: str, req: CalibOcr):
+    from traducao import calibracao
+    try:
+        return calibracao.salvar_ocr(chave, req.falas)
+    except ValueError as exc:
+        return _calib_erro(exc)
+
+
+@app.post("/api/calibracao/sessao/{chave}/traducao")
+def calib_traducao(chave: str, req: CalibTraducao):
+    from traducao import calibracao
+    try:
+        return calibracao.salvar_traducao(chave, req.itens, req.aprovadas)
+    except ValueError as exc:
+        return _calib_erro(exc)
+
+
+@app.post("/api/calibracao/sessao/{chave}/balao")
+def calib_balao(chave: str, req: CalibBalao):
+    from traducao import calibracao
+    try:
+        return calibracao.avaliar_balao(chave, req.id, req.categorias, req.comentario)
+    except ValueError as exc:
+        return _calib_erro(exc)
+
+
+@app.post("/api/calibracao/sessao/{chave}/nota")
+def calib_nota(chave: str, req: CalibNota):
+    from traducao import calibracao
+    try:
+        return calibracao.nota_geral(chave, req.nota, req.comentario, req.aprovado)
+    except ValueError as exc:
+        return _calib_erro(exc)
+
+
+@app.post("/api/calibracao/sessao/{chave}/aplicar")
+def calib_aplicar(chave: str):
+    from traducao import calibracao
+    try:
+        return {"success": True, "arquivo": calibracao.aplicar(chave)}
+    except ValueError as exc:
+        return _calib_erro(exc)
+
+
+@app.post("/api/calibracao/regras")
+def calib_regra(req: CalibRegra):
+    from traducao import calibracao
+    try:
+        if req.indice is not None:
+            return calibracao.remover_regra(req.etapa, req.indice, req.obra)
+        return calibracao.adicionar_regra(req.etapa, req.texto, req.obra)
+    except ValueError as exc:
+        return _calib_erro(exc)
+
+
+@app.post("/api/calibracao/ajustes")
+def calib_ajuste(req: CalibAjuste):
+    from traducao import calibracao
+    return calibracao.ajustar(req.obra, escala_fonte=req.escala_fonte, centralizar=req.centralizar)
+
+
+@app.post("/api/calibracao/sugerir")
+def calib_sugerir(req: Retraduzir):
+    from traducao import calibracao
+    try:
+        return calibracao.sugerir_regras(req.obra)
+    except Exception as exc:
+        return _calib_erro(exc)
+
+
+@app.get("/api/traducao/retraduzir")
+def retraduzir_status():
+    from traducao import retraduzir
+    return retraduzir.estado()
+
+
+@app.post("/api/traducao/retraduzir")
+def retraduzir_iniciar(req: Retraduzir):
+    from traducao import retraduzir
+    if traducao_job.rodando():
+        return JSONResponse(status_code=409, content={"success": False,
+                                                      "message": "A fila de tradução está rodando: pare ela antes."})
+    try:
+        return retraduzir.iniciar(req.obra)
+    except RuntimeError as exc:
+        return JSONResponse(status_code=409, content={"success": False, "message": str(exc)})
+
+
+@app.post("/api/traducao/retraduzir/parar")
+def retraduzir_parar():
+    from traducao import retraduzir
+    retraduzir.parar()
+    return retraduzir.estado()
 
 
 @app.get("/api/traducao")

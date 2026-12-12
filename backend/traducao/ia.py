@@ -254,6 +254,7 @@ Abaixo estão as falas em inglês de {n} capítulo(s) seguidos, na ordem de leit
 Formato de cada linha: #id [marcas] texto
 - O OCR erra letras às vezes ("DROPPE" = DROPPED, "FINITELY" = DEFINITELY): corrija pelo sentido.
 - [escuro] = balão/caixa escura (narração, sistema, pensamento). [grande] = letra bem maior que a normal (grito). [enorme] = gigante.
+- [narração] = caixa/legenda do narrador; [sistema] = janela de jogo/status (tom de sistema, termos de RPG); [cenário] = placa, livro, tela; [sfx] = efeito sonoro desenhado na arte.
 - [IMAGEM] = o OCR não leu direito: LEIA o recorte com esse número nas imagens indicadas (ferramenta Read) e traduza o que está lá. O texto ao lado é só o palpite do OCR.
 {folhas}
 {falas}
@@ -283,8 +284,13 @@ Em "sinopse" reescreva a HISTÓRIA ATÉ AQUI (6 a 12 frases): a de cima mais o q
 Em "personagens" liste só personagens NOVOS ou com informação nova (nome como você escreveu, "genero" "m"/"f", "quem" é, como "fala"/trata os outros); [] se nada mudou."""
 
 
+TIPOS = {"narracao": "narração", "sistema": "sistema", "cenario": "cenário", "sfx": "sfx"}
+
+
 def _marcas(f: dict, base) -> str:
     m = []
+    if f.get("tipo") in TIPOS:
+        m.append(TIPOS[f["tipo"]])
     if f.get("escuro"):
         m.append("escuro")
     if base and f.get("alt"):
