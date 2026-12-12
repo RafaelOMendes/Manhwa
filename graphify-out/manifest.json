@@ -1140,9 +1140,9 @@
     "semantic_hash": ""
   },
   "backend/traducao/calibracao.py": {
-    "mtime": 1797048289.6900363,
-    "seen": 1797048382.0838494,
-    "ast_hash": "69ac17b07e6bb24254e38ee677d255c9",
+    "mtime": 1797048697.6104288,
+    "seen": 1797048790.9389155,
+    "ast_hash": "7b2c5c79f6d7c0b55fb5d0d1af96291a",
     "semantic_hash": ""
   },
   "backend/traducao/deteccao_ia.py": {
@@ -1158,15 +1158,15 @@
     "semantic_hash": ""
   },
   "painel/app/calibrar/page.tsx": {
-    "mtime": 1797048289.6925616,
-    "seen": 1797048382.0838494,
-    "ast_hash": "0f0603bb976c88343e7b5e5dfc0ccebe",
+    "mtime": 1797048755.7220216,
+    "seen": 1797048790.9389155,
+    "ast_hash": "abb05aaed75f1fabb44d9be8d5f0672f",
     "semantic_hash": ""
   },
   "backend/calibracao/regras.json": {
-    "mtime": 1797047358.175212,
-    "seen": 1797048382.0838494,
-    "ast_hash": "29d4717e646d119ed68c98b8b51e2133",
+    "mtime": 1797048460.3022313,
+    "seen": 1797048790.9389155,
+    "ast_hash": "f7541fe23fcf98c56abc6c13c2eb0ae5",
     "semantic_hash": ""
   },
   "frontend/package-lock.json": {

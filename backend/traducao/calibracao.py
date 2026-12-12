@@ -225,7 +225,14 @@ def salvar_ocr(k: str, falas: List[dict]):
             if f["id"] in velhos:
                 _avaliar(s, "ocr", f["id"], "nao_e_texto", en=velhos[f["id"]]["en"])
             continue
-        if f.get("box"):
+        if f.get("box") and f.get("id") in velhos:  # quadro existente que você moveu/redimensionou
+            x0, y0, x1, y1 = [int(v) for v in f["box"]]
+            antigo = s["blocos"][f["id"]]
+            b = [x0, y0, x1, y1, antigo[4] if len(antigo) > 4 else 0]
+            _avaliar(s, "ocr", f["id"], "quadro_corrigido", en=f.get("en", ""), antes=antigo[:4], box=b[:4])
+            if (f.get("en") or "").strip() != velhos[f["id"]]["en"]:
+                _avaliar(s, "ocr", f["id"], "leitura_corrigida", en=velhos[f["id"]]["en"], correcao=f.get("en"))
+        elif f.get("box"):
             x0, y0, x1, y1 = [int(v) for v in f["box"]]
             b = [x0, y0, x1, y1, 0]
             _avaliar(s, "ocr", None, "faltou_texto", en=f.get("en", ""), box=b[:4])
@@ -236,7 +243,7 @@ def salvar_ocr(k: str, falas: List[dict]):
         else:
             continue
         blocos.append(b)
-        base = velhos.get(f["id"], {}) if not f.get("box") else {}
+        base = velhos.get(f["id"], {})
         novas.append({**base, "en": (f.get("en") or "").strip(), "tipo": f.get("tipo") or base.get("tipo") or "balao",
                       "duvida": False})
     ordem = sorted(range(len(blocos)), key=lambda i: (blocos[i][1], blocos[i][0]))

@@ -240,9 +240,9 @@
     "semantic_hash": ""
   },
   "traducao/calibracao.py": {
-    "mtime": 1797048289.6900363,
-    "seen": 1797048372.9580781,
-    "ast_hash": "69ac17b07e6bb24254e38ee677d255c9",
+    "mtime": 1797048697.6104288,
+    "seen": 1797048781.415706,
+    "ast_hash": "7b2c5c79f6d7c0b55fb5d0d1af96291a",
     "semantic_hash": ""
   },
   "traducao/checagens.py": {
@@ -408,9 +408,9 @@
     "semantic_hash": ""
   },
   "calibracao/regras.json": {
-    "mtime": 1797047358.175212,
-    "seen": 1797048372.9580781,
-    "ast_hash": "29d4717e646d119ed68c98b8b51e2133",
+    "mtime": 1797048460.3022313,
+    "seen": 1797048781.415706,
+    "ast_hash": "f7541fe23fcf98c56abc6c13c2eb0ae5",
     "semantic_hash": ""
   }
 }

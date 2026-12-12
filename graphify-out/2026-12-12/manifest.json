@@ -30,9 +30,9 @@
     "semantic_hash": "7ef9f5edc693e896e11c7238d0f973ce"
   },
   "backend/main.py": {
-    "mtime": 1797043542.0800376,
-    "seen": 1797045424.043333,
-    "ast_hash": "f672ea2cca42d500ec1b6a3be5a06766",
+    "mtime": 1797048289.6910357,
+    "seen": 1797048382.0838494,
+    "ast_hash": "34fd71b4803ee1881d18aa82217796a5",
     "semantic_hash": ""
   },
   "backend/models.py": {
@@ -1140,9 +1140,9 @@
     "semantic_hash": ""
   },
   "backend/traducao/calibracao.py": {
-    "mtime": 1797045391.1479638,
-    "seen": 1797045424.043333,
-    "ast_hash": "72a463a9c556907472d56f8128a62a3b",
+    "mtime": 1797048289.6900363,
+    "seen": 1797048382.0838494,
+    "ast_hash": "69ac17b07e6bb24254e38ee677d255c9",
     "semantic_hash": ""
   },
   "backend/traducao/deteccao_ia.py": {
@@ -1158,9 +1158,15 @@
     "semantic_hash": ""
   },
   "painel/app/calibrar/page.tsx": {
-    "mtime": 1797043643.9205842,
-    "seen": 1797045424.043333,
-    "ast_hash": "9a1e8d627161df58a69daa445e161bc5",
+    "mtime": 1797048289.6925616,
+    "seen": 1797048382.0838494,
+    "ast_hash": "0f0603bb976c88343e7b5e5dfc0ccebe",
+    "semantic_hash": ""
+  },
+  "backend/calibracao/regras.json": {
+    "mtime": 1797047358.175212,
+    "seen": 1797048382.0838494,
+    "ast_hash": "29d4717e646d119ed68c98b8b51e2133",
     "semantic_hash": ""
   },
   "frontend/package-lock.json": {

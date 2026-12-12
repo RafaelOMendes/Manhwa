@@ -4,6 +4,48 @@
    {
     "texto": "Não traduz sfx que está no meio da imagem, mais atrapalha",
     "data": "2026-12-12T03:49:18.174205+00:00"
+   },
+   {
+    "texto": "Não traduzir onomatopeias/SFX quando o resultado em português ficar idêntico ao original ou sem sentido (ex: manter termos como 'yelp' em vez de inventar 'kaiin').",
+    "data": "2026-12-12T04:06:52.452844+00:00"
+   }
+  ],
+  "ocr": [
+   {
+    "texto": "Separar textos distintos que estejam próximos, como o título da janela/caixa de sistema (ex: 'Guideline') e o restante da descrição, para que sejam posicionados separadamente.",
+    "data": "2026-12-12T04:06:32.182995+00:00"
+   },
+   {
+    "texto": "Evitar capturar textos de fundo, números isolados, nomes de provas/objetos no cenário (como 'TOEIC') ou onomatopeias soltas na arte que não precisem de tradução.",
+    "data": "2026-12-12T04:06:43.395606+00:00"
+   }
+  ],
+  "diagramacao": [
+   {
+    "texto": "Apagar completamente o texto original antes de inserir a tradução, garantindo que não sobrem resquícios de letras anteriores na imagem.",
+    "data": "2026-12-12T04:07:03.354136+00:00"
+   },
+   {
+    "texto": "Não apagar nem sobrepor o desenho ao diagramar onomatopeias/SFX ou falas; se o SFX estiver integrado à arte, manter o original intacto.",
+    "data": "2026-12-12T04:07:11.629096+00:00"
+   },
+   {
+    "texto": "Ajustar o tamanho da fonte ao espaço disponível para garantir boa legibilidade (nem muito pequena a ponto de dificultar a leitura, nem grande demais a ponto de vazar do balão).",
+    "data": "2026-12-12T04:07:23.721236+00:00"
+   },
+   {
+    "texto": "Centralizar corretamente o texto dentro dos balões e caixas de diálogo.",
+    "data": "2026-12-12T04:07:26.669332+00:00"
+   }
+  ],
+  "verificacao": [
+   {
+    "texto": "Conferir se todos os balões e caixas de texto importantes foram devidamente traduzidos e não ficaram no idioma original.",
+    "data": "2026-12-12T04:07:34.542464+00:00"
+   },
+   {
+    "texto": "Verificar se nenhuma parte da arte/desenho foi apagada indevidamente por SFX ou textos desnecessários e se há resquícios do texto original mal apagado.",
+    "data": "2026-12-12T04:07:40.301232+00:00"
    }
   ]
  },

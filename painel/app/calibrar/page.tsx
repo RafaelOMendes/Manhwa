@@ -10,7 +10,7 @@ type Obra = { obra: string; caps: Cap[]; ficha: boolean }
 type Regra = { texto: string; data: string }
 type Regras = { geral: Record<string, Regra[]>; obras: Record<string, Record<string, Regra[]>>; ajustes: { geral: any; obras: Record<string, any> } }
 type Fatia = { y0: number; y1: number; arquivo: string }
-type Fala = { id: number; en: string; tipo?: string; duvida?: boolean; apagar?: boolean; box?: number[] }
+type Fala = { id: number; en: string; tipo?: string; duvida?: boolean; apagar?: boolean; box?: number[]; editado?: boolean }
 type Sessao = {
     chave: string; obra: string; cap: number; etapa?: string; erro?: string | null; rodando?: boolean
     largura?: number; original?: Fatia[]; final?: Fatia[]; blocos?: number[][]; falas?: Fala[]
@@ -206,23 +206,64 @@ function AbaOcr({ s, executar }: { s: Sessao; executar: Exec }) {
     const [sel, setSel] = useState<number | null>(null)
     const [novo, setNovo] = useState<number[] | null>(null) // primeiro clique do texto faltando
     const [modoNovo, setModoNovo] = useState(false)
+    const [redesenhar, setRedesenhar] = useState<number | null>(null) // índice do quadro sendo redesenhado
+    const arrasto = useRef<{ i: number; modo: string; x: number; y: number; b: number[] } | null>(null)
     const LARG = 520
     const esc = LARG / (s.largura ?? 800)
     useEffect(() => { setFalas((s.falas ?? []).map(f => ({ ...f }))) }, [s.falas])
     const refs = useRef<Record<number, HTMLDivElement | null>>({})
 
     const mudar = (i: number, campo: Partial<Fala>) => setFalas(fs => fs.map((f, k) => k === i ? { ...f, ...campo } : f))
+    const marcando = modoNovo || redesenhar != null
+    const lista = useRef<HTMLDivElement | null>(null)
+    const mostrarNaLista = (i: number) => {  // rola só a lista (não a página)
+        const el = refs.current[i], l = lista.current
+        if (el && l) l.scrollTo({ top: el.offsetTop - l.clientHeight / 2 + el.clientHeight / 2, behavior: 'smooth' })
+    }
     const clicar = (ev: React.MouseEvent<HTMLDivElement>, fat: Fatia) => {
-        if (!modoNovo) return
+        if (!marcando) return
         const r = ev.currentTarget.getBoundingClientRect()
         const x = Math.round((ev.clientX - r.left) / esc), y = Math.round((ev.clientY - r.top) / esc) + fat.y0
         if (!novo) { setNovo([x, y]); return }
         const box = [Math.min(novo[0], x), Math.min(novo[1], y), Math.max(novo[0], x), Math.max(novo[1], y)]
-        const en = prompt('Texto em inglês que está nessa área:') ?? ''
-        setFalas(fs => [...fs, { id: -1 - fs.length, en, tipo: 'narracao', box }])
-        setNovo(null); setModoNovo(false)
+        if (redesenhar != null) {
+            const i = redesenhar
+            setFalas(fs => fs.map((f, k) => k === i ? { ...f, box, editado: f.id >= 0 } : f))
+        } else {
+            const en = prompt('Texto em inglês que está nessa área:') ?? ''
+            setFalas(fs => [...fs, { id: -1 - fs.length, en, tipo: 'narracao', box }])
+        }
+        setNovo(null); setModoNovo(false); setRedesenhar(null)
     }
-    const caixas = falas.map((f, i) => ({ f, i, b: f.box ?? (f.id >= 0 ? s.blocos?.[f.id] : undefined) })).filter(x => x.b)
+    const caixa = (f: Fala) => f.box ?? (f.id >= 0 ? s.blocos?.[f.id]?.slice(0, 4) : undefined)
+    const caixas = falas.map((f, i) => ({ f, i, b: caixa(f) })).filter(x => x.b)
+
+    // arrastar o quadro (mover) ou os cantos (redimensionar)
+    const comecarArrasto = (ev: React.MouseEvent, i: number, modo: string) => {
+        if (marcando) return
+        ev.preventDefault(); ev.stopPropagation()
+        setSel(i)
+        arrasto.current = { i, modo, x: ev.clientX, y: ev.clientY, b: [...caixa(falas[i])!] }
+    }
+    useEffect(() => {
+        const mover = (ev: MouseEvent) => {
+            const a = arrasto.current
+            if (!a) return
+            const dx = Math.round((ev.clientX - a.x) / esc), dy = Math.round((ev.clientY - a.y) / esc)
+            let [x0, y0, x1, y1] = a.b
+            if (a.modo === 'mover') { x0 += dx; x1 += dx; y0 += dy; y1 += dy }
+            if (a.modo.includes('e')) x1 += dx
+            if (a.modo.includes('w')) x0 += dx
+            if (a.modo.includes('s')) y1 += dy
+            if (a.modo.includes('n')) y0 += dy
+            const box = [Math.min(x0, x1 - 6), Math.min(y0, y1 - 6), Math.max(x1, x0 + 6), Math.max(y1, y0 + 6)]
+            setFalas(fs => fs.map((f, k) => k === a.i ? { ...f, box, editado: f.id >= 0 } : f))
+        }
+        const soltar = () => { arrasto.current = null }
+        window.addEventListener('mousemove', mover)
+        window.addEventListener('mouseup', soltar)
+        return () => { window.removeEventListener('mousemove', mover); window.removeEventListener('mouseup', soltar) }
+    }, [esc])
     const salvar = () => executar(() => api(`/api/calibracao/sessao/${s.chave}/ocr`, { method: 'POST', body: { falas } }),
         'OCR salvo. Agora use “Só traduzir de novo”.')
 
@@ -230,15 +271,24 @@ function AbaOcr({ s, executar }: { s: Sessao; executar: Exec }) {
         <div className="grid md:grid-cols-[auto,1fr] gap-4">
             <div className="h-[78vh] overflow-y-auto rounded border border-gray-800" style={{ width: LARG + 12 }}>
                 {s.original!.map(fat => (
-                    <div key={fat.arquivo} className={`relative ${modoNovo ? 'cursor-crosshair' : ''}`} style={{ width: LARG }} onClick={ev => clicar(ev, fat)}>
+                    <div key={fat.arquivo} className={`relative select-none ${marcando ? 'cursor-crosshair' : ''}`} style={{ width: LARG }} onClick={ev => clicar(ev, fat)}>
                         {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={img(s.chave, fat.arquivo, s.chave)} alt="" style={{ width: LARG }} />
+                        <img src={img(s.chave, fat.arquivo, s.chave)} alt="" style={{ width: LARG }} draggable={false} />
                         {caixas.filter(({ b }) => b![3] > fat.y0 && b![1] < fat.y1).map(({ f, i, b }) => (
                             <div key={i} title={f.en}
-                                onClick={ev => { if (modoNovo) return; ev.stopPropagation(); setSel(i); refs.current[i]?.scrollIntoView({ block: 'center' }) }}
-                                className={`absolute border-2 ${f.apagar ? 'border-gray-500 border-dashed' : sel === i ? 'border-yellow-400' : f.box ? 'border-emerald-400' : 'border-red-500'}`}
+                                onMouseDown={ev => comecarArrasto(ev, i, 'mover')}
+                                onClick={ev => { if (marcando) return; ev.stopPropagation(); setSel(i); mostrarNaLista(i) }}
+                                className={`absolute border-2 ${marcando ? 'pointer-events-none' : 'cursor-move'} ${f.apagar ? 'border-gray-500 border-dashed' : sel === i ? 'border-yellow-400 bg-yellow-300/10' : f.editado ? 'border-sky-400' : f.box ? 'border-emerald-400' : 'border-red-500'}`}
                                 style={{ left: b![0] * esc, top: (b![1] - fat.y0) * esc, width: (b![2] - b![0]) * esc, height: (b![3] - b![1]) * esc }}>
                                 <span className="absolute -top-4 left-0 text-[10px] bg-red-600 text-white px-1">{i}</span>
+                                {sel === i && !marcando && (['nw', 'ne', 'sw', 'se'] as const).map(c => (
+                                    <span key={c} onMouseDown={ev => comecarArrasto(ev, i, c)}
+                                        className="absolute w-3 h-3 bg-yellow-400 border border-black"
+                                        style={{
+                                            [c.includes('n') ? 'top' : 'bottom']: -6, [c.includes('w') ? 'left' : 'right']: -6,
+                                            cursor: c === 'nw' || c === 'se' ? 'nwse-resize' : 'nesw-resize',
+                                        }} />
+                                ))}
                             </div>
                         ))}
                         {novo && novo[1] >= fat.y0 && novo[1] < fat.y1 && (
@@ -250,12 +300,20 @@ function AbaOcr({ s, executar }: { s: Sessao; executar: Exec }) {
             <div className="space-y-2">
                 <div className="flex flex-wrap gap-2 sticky top-0 bg-[#1f1c1c] py-2 z-10">
                     <button className="btn-blue" onClick={salvar}><Save size={16} /> Salvar OCR</button>
-                    <button className={modoNovo ? 'btn-primary' : 'btn-ghost'} onClick={() => { setModoNovo(!modoNovo); setNovo(null) }}>
+                    <button className={modoNovo ? 'btn-primary' : 'btn-ghost'} onClick={() => { setModoNovo(!modoNovo); setRedesenhar(null); setNovo(null) }}>
                         <Plus size={16} /> {modoNovo ? (novo ? 'Clique no canto oposto' : 'Clique num canto do texto') : 'Marcar texto que faltou'}
                     </button>
-                    <span className="text-xs text-gray-400 self-center">{falas.length} textos · vermelho = achado, verde = marcado por você, tracejado = apagar</span>
+                    {redesenhar != null && (
+                        <button className="btn-primary" onClick={() => { setRedesenhar(null); setNovo(null) }}>
+                            Redesenhando #{redesenhar}: {novo ? 'clique no canto oposto' : 'clique num canto'} (cancelar)
+                        </button>
+                    )}
+                    <span className="text-xs text-gray-400 self-center w-full">
+                        {falas.length} textos · clique num quadro para selecionar, arraste para mover, puxe os cantos amarelos para redimensionar ·
+                        vermelho = achado, azul = ajustado por você, verde = novo, tracejado = apagar
+                    </span>
                 </div>
-                <div className="h-[70vh] overflow-y-auto space-y-2 pr-2">
+                <div ref={lista} className="h-[70vh] overflow-y-auto space-y-2 pr-2 relative">
                     {falas.map((f, i) => (
                         <div key={i} ref={el => { refs.current[i] = el }}
                             className={`card !p-2 flex gap-2 items-start ${sel === i ? 'ring-2 ring-yellow-400' : ''} ${f.apagar ? 'opacity-50' : ''}`}
@@ -265,9 +323,19 @@ function AbaOcr({ s, executar }: { s: Sessao; executar: Exec }) {
                             <select className="input !py-1 !w-28" value={f.tipo ?? 'balao'} onChange={e => mudar(i, { tipo: e.target.value })}>
                                 {TIPOS.map(t => <option key={t}>{t}</option>)}
                             </select>
-                            <button className="btn-ghost !px-2" title={f.apagar ? 'Manter' : 'Não é texto: apagar'} onClick={() => mudar(i, { apagar: !f.apagar })}>
-                                <Trash2 size={14} />
-                            </button>
+                            <div className="flex flex-col gap-1">
+                                <button className="btn-ghost !px-2 !py-1" title={f.apagar ? 'Manter' : 'Não é texto: apagar'} onClick={() => mudar(i, { apagar: !f.apagar })}>
+                                    <Trash2 size={14} />
+                                </button>
+                                <button className="btn-ghost !px-2 !py-1 !text-[10px]" title="Desenhar o quadro de novo (2 cliques na imagem)"
+                                    onClick={ev => { ev.stopPropagation(); setSel(i); setModoNovo(false); setNovo(null); setRedesenhar(i) }}>
+                                    quadro
+                                </button>
+                                {f.editado && (
+                                    <button className="btn-ghost !px-2 !py-1 !text-[10px]" title="Voltar o quadro original"
+                                        onClick={ev => { ev.stopPropagation(); mudar(i, { box: undefined, editado: false }) }}>desfaz</button>
+                                )}
+                            </div>
                             {f.duvida && <span className="text-[10px] text-amber-400 pt-2">posição aprox.</span>}
                         </div>
                     ))}
