@@ -21,12 +21,12 @@ Renovação automática: depois da 1ª conexão de sucesso, o jar inteiro de coo
 1PSIDTS já renovado) fica salvo em backend\\gemini_web_cookies.json (GEMINI_WEB_STORE) e é
 usado como base nas próximas vezes — não precisa mais recopiar nada. Se a sessão morrer
 (deslogou, 1PSID expirou), o módulo abre um Chrome de automação dedicado (perfil próprio
-em %LOCALAPPDATA%\\ManhwaChromeCDP, GEMINI_WEB_CHROME_PROFILE) na porta 9222
-(GEMINI_WEB_CHROME_PORT) e captura os cookies de dentro dele: logando na conta nessa
-janela uma vez, o resgate é automático pra sempre (e nunca troca de conta sozinho — só
-aceita a captura se for a mesma conta do cookie atual). A cópia manual do header só é
-necessária na primeira configuração, se preferir não usar o Chrome de automação.
-"""
+em %LOCALAPPDATA%\\ManhwaChromeCDP, GEMINI_WEB_CHROME_PORT 9222), captura os cookies de
+dentro dele e fecha o navegador em seguida (Browser.close): logando na conta nessa janela
+uma vez (só na primeira configuração), o resgate é automático pra sempre — a sessão fica
+guardada no perfil e a conta dele é a fonte da verdade (não logue outra conta lá). A
+cópia manual do header só é necessária na primeira configuração, se preferir não usar
+o Chrome de automação."""
 import asyncio
 import concurrent.futures
 import json
@@ -197,6 +197,9 @@ def _abrir_chrome_cdp(porta: str) -> bool:
 async def _capturar_cdp() -> dict:
     """Captura os cookies direto do Chrome de automação via CDP (o navegador decifra os
     cookies ele mesmo — contorna o App-Bound Encryption que travou o browser-cookie3).
+    Depois de pegar os cookies, fecha o navegador (Browser.close, desligada limpa, sem
+    ficar parado gastando recursos); a sessão continua guardada no perfil dele pra
+    próxima captura. Só fica aberto na primeira configuração, esperando o login.
     Devolve os pares nome=valor dos cookies do Google, ou {} se não conseguiu."""
     porta = os.environ.get("GEMINI_WEB_CHROME_PORT", "9222").strip() or "9222"
     if not _porta_cdp_viva(porta) and not _abrir_chrome_cdp(porta):
@@ -211,9 +214,18 @@ async def _capturar_cdp() -> dict:
         async with websockets.connect(ws_url, max_size=None, open_timeout=5) as ws:
             await ws.send(json.dumps({"id": 1, "method": "Storage.getCookies"}))
             resposta = json.loads(await asyncio.wait_for(ws.recv(), 10))
-        cookies = (resposta.get("result") or {}).get("cookies") or []
-        return {c["name"]: c["value"] for c in cookies
-                if c.get("name") and c.get("value") and str(c.get("domain", "")).endswith("google.com")}
+            cookies = (resposta.get("result") or {}).get("cookies") or []
+            pares = {c["name"]: c["value"] for c in cookies
+                     if c.get("name") and c.get("value") and str(c.get("domain", "")).endswith("google.com")}
+            if pares.get("__Secure-1PSID"):
+                # já tem sessão: fecha o navegador de forma limpa (Browser.close) pra não
+                # ficar aberto parado; a sessão continua guardada no perfil dele
+                try:
+                    await ws.send(json.dumps({"id": 2, "method": "Browser.close"}))
+                    await asyncio.wait_for(ws.recv(), 10)
+                except Exception:
+                    pass  # o Chrome encerra e derruba a conexão no meio do recv: normal
+            return pares
     except Exception:
         return {}
 
