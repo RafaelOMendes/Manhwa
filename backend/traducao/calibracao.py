@@ -509,3 +509,25 @@ def sugerir_regras(obra: str = "", ultimas: int = 150) -> dict:
     out = ia._gerar_json(PROMPT_SUGERIR.format(avaliacoes="\n".join(fmt(a) for a in linhas),
                                                regras="\n".join(existentes) or "(nenhuma)"), [], validar)
     return {"regras": out["regras"], "ajustes": ajuste, "contagem": cont}
+
+
+# um pedido de "gerar regras" por vez, em segundo plano (a página consulta o andamento)
+SUGESTAO = {"rodando": False, "obra": None, "resultado": None, "erro": None, "inicio": None}
+_trava_sugestao = threading.Lock()
+
+
+def iniciar_sugestao(obra: str = "") -> dict:
+    with _trava_sugestao:
+        if SUGESTAO["rodando"]:
+            return dict(SUGESTAO)
+        SUGESTAO.update(rodando=True, obra=obra, resultado=None, erro=None, inicio=_agora())
+
+    def rodar():
+        try:
+            SUGESTAO["resultado"] = sugerir_regras(obra)
+        except Exception as exc:
+            SUGESTAO["erro"] = f"{type(exc).__name__}: {str(exc)[:300]}"
+        finally:
+            SUGESTAO["rodando"] = False
+    threading.Thread(target=rodar, daemon=True, name="calibracao-sugestao").start()
+    return dict(SUGESTAO)

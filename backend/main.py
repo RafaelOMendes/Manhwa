@@ -1639,11 +1639,15 @@ def calib_ajuste(req: CalibAjuste):
 
 @app.post("/api/calibracao/sugerir")
 def calib_sugerir(req: Retraduzir):
+    """Começa a gerar as regras em segundo plano (um pedido por vez); acompanhe no GET."""
     from traducao import calibracao
-    try:
-        return calibracao.sugerir_regras(req.obra)
-    except Exception as exc:
-        return _calib_erro(exc)
+    return calibracao.iniciar_sugestao(req.obra)
+
+
+@app.get("/api/calibracao/sugerir")
+def calib_sugerir_status():
+    from traducao import calibracao
+    return calibracao.SUGESTAO
 
 
 @app.get("/api/traducao/retraduzir")

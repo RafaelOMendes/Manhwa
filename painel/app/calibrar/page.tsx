@@ -416,6 +416,7 @@ function AbaRegras({ obra, regras, onMudou, executar }: { obra: string; regras: 
     const [etapa, setEtapa] = useState('traducao')
     const [escopo, setEscopo] = useState<'geral' | 'obra'>('geral')
     const [sugestoes, setSugestoes] = useState<any>(null)
+    const [gerando, setGerando] = useState(false)
     const aj = { ...(regras.ajustes?.geral ?? {}), ...(regras.ajustes?.obras?.[obra] ?? {}) }
     const [escala, setEscala] = useState<number>(aj.escala_fonte ?? 1)
     const [centr, setCentr] = useState<boolean>(aj.centralizar ?? true)
@@ -485,8 +486,23 @@ function AbaRegras({ obra, regras, onMudou, executar }: { obra: string; regras: 
                 <div className="card space-y-2">
                     <h3 className="font-semibold">Aprender com as suas marcações</h3>
                     <p className="text-xs text-gray-400">A IA lê o que você marcou e comentou e propõe regras. Você escolhe quais entram.</p>
-                    <button className="btn-blue" onClick={async () => setSugestoes(await executar(() => api('/api/calibracao/sugerir', { method: 'POST', body: { obra } })))}>
-                        <Sparkles size={16} /> Gerar regras das minhas avaliações
+                    <button className="btn-blue" disabled={gerando} onClick={async () => {
+                        setGerando(true); setSugestoes(null)
+                        try {
+                            await executar(async () => {
+                                let st: any = await api('/api/calibracao/sugerir', { method: 'POST', body: { obra } })
+                                for (let i = 0; st.rodando && i < 150; i++) {
+                                    await new Promise(r => setTimeout(r, 2000))
+                                    st = await api('/api/calibracao/sugerir')
+                                }
+                                if (st.rodando) throw new Error('A IA está demorando demais. Tente de novo em alguns minutos.')
+                                if (st.erro) throw new Error(st.erro)
+                                setSugestoes(st.resultado)
+                            })
+                        } finally { setGerando(false) }
+                    }}>
+                        {gerando ? <Loader2 size={16} className="animate-spin" /> : <Sparkles size={16} />}
+                        {gerando ? 'A IA está lendo suas avaliações… (até 1–2 min)' : 'Gerar regras das minhas avaliações'}
                     </button>
                     {sugestoes && (
                         <div className="space-y-1">
